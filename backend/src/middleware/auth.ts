@@ -1,61 +1,60 @@
 import { Request, Response, NextFunction } from 'express';
+import { Types } from 'mongoose';
 import jwt from 'jsonwebtoken';
-import User from '../models/User';
-
-export interface AuthRequest extends Request {
-  user?: {
+import User, { Role } from '../models/User';
+import Restaurant from '../models/Restaurant';
+import { env } from '../config/env';
+import { HttpError, wrap, objectId } from '../services/http';
+export interface Principal {
     id: string;
     username: string;
-    role: string;
-  };
+    email: string;
+    role: Role;
+    restaurantId: Types.ObjectId | null;
 }
-
-export const authenticate = async (
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    const token = req.headers.authorization?.replace('Bearer ', '');
-
-    if (!token) {
-      res.status(401).json({ message: 'Authentication required' });
-      return;
+declare global {
+    namespace Express {
+        interface Request {
+            user?: Principal;
+        }
     }
-
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret') as {
-      userId: string;
-      username: string;
-      role: string;
-    };
-
-    const user = await User.findById(decoded.userId);
-    if (!user) {
-      res.status(401).json({ message: 'User not found' });
-      return;
+}
+export type AuthRequest = Request;
+export const authenticate = wrap(async (req, _res, next) => {
+    const token = req.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
+    if (!token)
+        throw new HttpError(401, 'Authentication required');
+    let id: string;
+    try {
+        const payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'], issuer: 'smartmenu', audience: 'smartmenu-api' });
+        if (typeof payload === 'string')
+            throw Error();
+        id = objectId.parse(payload.sub);
     }
-
-    req.user = {
-      id: user._id.toString(),
-      username: user.username,
-      role: user.role
-    };
-
+    catch {
+        throw new HttpError(401, 'Invalid or expired token');
+    }
+    const user = await User.findOne({ _id: id, isActive: true });
+    if (!user)
+        throw new HttpError(401, 'Invalid session');
+    req.user = { id: user.id, username: user.username, email: user.email, role: user.role as Role, restaurantId: user.restaurantId ?? null };
     next();
-  } catch (error) {
-    res.status(401).json({ message: 'Invalid or expired token' });
-  }
+});
+export const requireRole = (...roles: Role[]) => (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.user || !roles.includes(req.user.role))
+        return next(new HttpError(403, 'Access denied'));
+    next();
 };
-
-export const requireAdmin = (
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction
-): void => {
-  if (!req.user || req.user.role !== 'admin') {
-    res.status(403).json({ message: 'Admin access required' });
-    return;
-  }
-  next();
-};
-
+export const requireTenant = wrap(async (req, _res, next) => {
+    if (!req.user?.restaurantId || req.user.role === 'super_admin')
+        throw new HttpError(403, 'Tenant membership required');
+    if (!await Restaurant.exists({ _id: req.user.restaurantId, isActive: true }))
+        throw new HttpError(403, 'Restaurant inactive');
+    next();
+});
+export function tenantId(req: Request): Types.ObjectId {
+    if (!req.user?.restaurantId)
+        throw new HttpError(403, 'Tenant membership required');
+    return req.user.restaurantId;
+}
+export const requireAdmin = requireRole('owner', 'manager');

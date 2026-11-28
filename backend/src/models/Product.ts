@@ -1,50 +1,14 @@
-import mongoose, { Document, Schema } from 'mongoose';
-
-export interface IProduct extends Document {
-  name: string;
-  description: string;
-  category: 'drinks' | 'cakes' | 'tea' | 'food' | 'desserts';
-  price: number;
-  imageUrl?: string;
-  isAvailable: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-const ProductSchema = new Schema<IProduct>({
-  name: {
-    type: String,
-    required: true,
-    trim: true,
-    maxlength: 100
-  },
-  description: {
-    type: String,
-    required: true,
-    trim: true,
-    maxlength: 500
-  },
-  category: {
-    type: String,
-    enum: ['drinks', 'cakes', 'tea', 'food', 'desserts'],
-    required: true
-  },
-  price: {
-    type: Number,
-    required: true,
-    min: 0
-  },
-  imageUrl: {
-    type: String,
-    default: ''
-  },
-  isAvailable: {
-    type: Boolean,
-    default: true
-  }
-}, {
-  timestamps: true
-});
-
-export default mongoose.model<IProduct>('Product', ProductSchema);
-
+import { Schema, model } from 'mongoose';
+export const categories = ['drinks', 'cakes', 'tea', 'food', 'desserts'] as const;
+const schema = new Schema({
+    restaurantId: { type: Schema.Types.ObjectId, ref: 'Restaurant', required: true, immutable: true },
+    name: { type: String, required: true, trim: true, maxlength: 100 },
+    description: { type: String, required: true, maxlength: 500 },
+    category: { type: String, enum: categories, required: true },
+    price: { type: Number, required: true, min: 0, max: 1000000000, validate: Number.isSafeInteger },
+    imageUrl: { type: String, default: '' },
+    isAvailable: { type: Boolean, default: true },
+    isArchived: { type: Boolean, default: false },
+}, { timestamps: true });
+schema.index({ restaurantId: 1, isArchived: 1, category: 1 });
+export default model('Product', schema);

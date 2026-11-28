@@ -1,140 +1,17 @@
-import express from 'express';
-import { body, query, validationResult } from 'express-validator';
-import Product from '../models/Product';
-import { authenticate, requireAdmin, AuthRequest } from '../middleware/auth';
-
-const router = express.Router();
-
-/* ======================
-   GET /products (PUBLIC)
-====================== */
-router.get(
-  '/',
-  [
-    query('category')
-      .optional()
-      .isIn(['drinks', 'cakes', 'tea', 'food', 'desserts']),
-    query('available')
-      .optional()
-      .isIn(['true', 'false']),
-  ],
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-
-      const { category, available } = req.query;
-
-      const filter: {
-        category?: string;
-        isAvailable?: boolean;
-      } = {};
-
-      if (category) {
-        filter.category = category as string;
-      }
-
-      // ✅ default behavior: public users see ALL unless explicitly filtered
-      if (available !== undefined) {
-        filter.isAvailable = available === 'true';
-      }
-
-      const products = await Product.find(filter)
-        .sort({ category: 1, name: 1 });
-
-      res.json(products);
-    } catch (err: any) {
-      res.status(500).json({ message: err.message });
-    }
-  }
-);
-
-/* ======================
-   GET /products/:id
-====================== */
-router.get('/:id', async (req, res) => {
-  try {
-    const product = await Product.findById(req.params.id);
-    if (!product) {
-      return res.status(404).json({ message: 'Product not found' });
-    }
-    res.json(product);
-  } catch {
-    res.status(400).json({ message: 'Invalid product id' });
-  }
-});
-
-/* ======================
-   CREATE product (ADMIN)
-====================== */
-router.post(
-  '/',
-  authenticate,
-  requireAdmin,
-  [
-    body('name').trim().notEmpty(),
-    body('description').trim().notEmpty(),
-    body('category').isIn(['drinks', 'cakes', 'tea', 'food', 'desserts']),
-    body('price').isFloat({ min: 0 }),
-  ],
-  async (req: AuthRequest, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-
-      const product = await Product.create(req.body);
-      res.status(201).json(product);
-    } catch (err: any) {
-      res.status(500).json({ message: err.message });
-    }
-  }
-);
-
-/* ======================
-   UPDATE product (ADMIN)
-====================== */
-router.put(
-  '/:id',
-  authenticate,
-  requireAdmin,
-  async (req: AuthRequest, res) => {
-    try {
-      const product = await Product.findByIdAndUpdate(
-        req.params.id,
-        req.body,
-        { new: true, runValidators: true }
-      );
-
-      if (!product) {
-        return res.status(404).json({ message: 'Product not found' });
-      }
-
-      res.json(product);
-    } catch (err: any) {
-      res.status(500).json({ message: err.message });
-    }
-  }
-);
-
-/* ======================
-   DELETE product (ADMIN)
-====================== */
-router.delete(
-  '/:id',
-  authenticate,
-  requireAdmin,
-  async (_req: AuthRequest, res) => {
-    try {
-      await Product.findByIdAndDelete(_req.params.id);
-      res.json({ message: 'Product deleted successfully' });
-    } catch (err: any) {
-      res.status(500).json({ message: err.message });
-    }
-  }
-);
-
+import { Router } from 'express';
+import { z } from 'zod';
+import Product, { categories } from '../models/Product';
+import { authenticate, requireTenant, requireAdmin, tenantId } from '../middleware/auth';
+import { objectId, wrap, HttpError } from '../services/http';
+const router = Router();
+router.use(authenticate, requireTenant, requireAdmin);
+const product = z.object({ name: z.string().trim().min(1).max(100), description: z.string().trim().min(1).max(500), category: z.enum(categories), price: z.number().int().min(0).max(1000000000), imageUrl: z.union([z.literal(''), z.string().url().max(2048).refine(v => v.startsWith('https://'))]).optional(), isAvailable: z.boolean().optional() }).strict();
+router.get('/', wrap(async (req, res) => { res.json(await Product.find({ restaurantId: tenantId(req), isArchived: false }).sort({ category: 1, name: 1 }).limit(1000)); }));
+router.get('/:id', wrap(async (req, res) => { const item = await Product.findOne({ _id: objectId.parse(req.params.id), restaurantId: tenantId(req), isArchived: false }); if (!item)
+    throw new HttpError(404, 'Product not found'); res.json(item); }));
+router.post('/', wrap(async (req, res) => { res.status(201).json(await Product.create({ ...product.parse(req.body), restaurantId: tenantId(req) })); }));
+router.put('/:id', wrap(async (req, res) => { const item = await Product.findOneAndUpdate({ _id: objectId.parse(req.params.id), restaurantId: tenantId(req), isArchived: false }, { $set: product.partial().parse(req.body) }, { new: true, runValidators: true }); if (!item)
+    throw new HttpError(404, 'Product not found'); res.json(item); }));
+router.delete('/:id', wrap(async (req, res) => { const item = await Product.findOneAndUpdate({ _id: objectId.parse(req.params.id), restaurantId: tenantId(req), isArchived: false }, { $set: { isArchived: true, isAvailable: false } }); if (!item)
+    throw new HttpError(404, 'Product not found'); res.sendStatus(204); }));
 export default router;

@@ -1,38 +1,13 @@
 import api from '../api';
-import { Table } from '@/types';
-
+import type { Table } from '@/types';
 export const tablesAPI = {
-  getAll: async (): Promise<Table[]> => {
-    const { data } = await api.get('/tables');
-    return data;
-  },
-
-  getById: async (id: string): Promise<Table> => {
-    const { data } = await api.get(`/tables/${id}`);
-    return data;
-  },
-
-  getByQR: async (qrCode: string): Promise<Table> => {
-    const { data } = await api.get(`/tables/qr/${qrCode}`);
-    return data;
-  },
-
-  create: async (
-    table: Omit<Table, '_id' | 'createdAt' | 'updatedAt'>
-  ): Promise<Table> => {
-    const { data } = await api.post('/tables', table);
-    return data;
-  },
-
-  update: async (
-    id: string,
-    table: Partial<Table>
-  ): Promise<Table> => {
-    const { data } = await api.put(`/tables/${id}`, table);
-    return data;
-  },
-
-  delete: async (id: string): Promise<void> => {
-    await api.delete(`/tables/${id}`);
-  },
+    getAll: async () => (await api.get<Table[]>('/tables')).data,
+    create: async (table: Pick<Table, 'tableNumber' | 'capacity'>) => (await api.post<Table>('/tables', table)).data,
+    update: async (id: string, table: Partial<Pick<Table, 'tableNumber' | 'capacity' | 'isActive'>>) => (await api.put<Table>(`/tables/${id}`, table)).data,
+    openSession: async (id: string) => (await api.post<{
+        token: string;
+        qrCode: string;
+        expiresAt: string;
+    }>(`/tables/${id}/session`)).data,
+    closeSession: async (id: string) => { await api.delete(`/tables/${id}/session`); },
 };

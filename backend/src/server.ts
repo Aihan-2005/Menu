@@ -1,62 +1,55 @@
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import rateLimit from 'express-rate-limit';
 import mongoose from 'mongoose';
+import { env } from './config/env';
+import { errorHandler, HttpError } from './services/http';
 import authRoutes from './routes/auth';
-import productRoutes from './routes/products';
-import orderRoutes from './routes/orders';
-import tableRoutes from './routes/tables';
-
-dotenv.config();
-
+import products from './routes/products';
+import orders from './routes/orders';
+import tables from './routes/tables';
+import superAdmin from './routes/superAdmin';
+import restaurants from './routes/restaurants';
+import publicMenu from './routes/publicMenu';
+import Restaurant from './models/Restaurant';
+import User from './models/User';
+import Product from './models/Product';
+import Order from './models/Order';
+import Table from './models/Table';
+import RefreshSession from './models/RefreshSession';
 const app = express();
-const PORT = process.env.PORT || 5000;
-
-// Middleware
-app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
-  credentials: true
-}));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-
-// Routes
+app.set('trust proxy', Number(env.TRUST_PROXY));
+app.disable('x-powered-by');
+app.use(helmet());
+app.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
+app.use(express.json({ limit: '64kb' }));
+app.use(cookieParser());
+// Cookies are used only for refresh/logout. Reject cross-origin browser writes.
+app.use((req, _res, next) => { const origin = req.get('origin'); if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && origin && origin !== env.FRONTEND_URL)
+    return next(new HttpError(403, 'Origin not allowed')); next(); });
+app.use('/api', rateLimit({ windowMs: 60 * 1000, limit: 600, standardHeaders: 'draft-7', legacyHeaders: false }));
+app.get('/api/health', (_req, res) => res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({ status: mongoose.connection.readyState === 1 ? 'ok' : 'unavailable' }));
 app.use('/api/auth', authRoutes);
-app.use('/api/products', productRoutes);
-app.use('/api/orders', orderRoutes);
-app.use('/api/tables', tableRoutes);
-
-// Error handling middleware
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-  console.error('Error:', err);
-  res.status(err.status || 500).json({
-    message: err.message || 'Internal server error',
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
-  });
-});
-
-// 404 handler
-app.use((req, res) => {
-  res.status(404).json({ message: 'Route not found' });
-});
-
-// Connect to MongoDB and start server
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/cafe_ordering')
-  .then(() => {
-    console.log('✅ Connected to MongoDB');
-    app.listen(PORT, () => {
-      console.log(`🚀 Server running on port ${PORT}`);
-    });
-  })
-  .catch((error) => {
-    console.error('❌ MongoDB connection error:', error);
-    process.exit(1);
-  });
-
+app.use('/api/super-admin', superAdmin);
+app.use('/api/restaurants', restaurants);
+app.use('/api/products', products);
+app.use('/api/orders', orders);
+app.use('/api/tables', tables);
+app.use('/api/public', publicMenu);
+app.use((_req, _res, next) => next(new HttpError(404, 'Route not found')));
+app.use(errorHandler);
+async function main() {
+    await mongoose.connect(env.MONGODB_URI, { autoIndex: false });
+    // Fail closed on a pre-tenant database. Do not assign historical records automatically.
+    for (const collection of ['products', 'orders', 'tables', 'users']) {
+        if (await mongoose.connection.collection(collection).findOne({ restaurantId: { $exists: false } }))
+            throw new Error('Legacy records detected; migrate offline or use a new database');
+    }
+    await Promise.all([Restaurant, User, Product, Order, Table, RefreshSession].map(m => m.createIndexes()));
+    app.listen(env.PORT, () => console.log(`API listening on ${env.PORT}`));
+}
+if (require.main === module)
+    main().catch(async (err) => { console.error(err.message); await mongoose.disconnect(); process.exit(1); });
 export default app;
-

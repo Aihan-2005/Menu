@@ -1,92 +1,25 @@
-import mongoose, { Document, Schema } from 'mongoose';
-
-export interface IOrderItem {
-  productId: mongoose.Types.ObjectId;
-  productName: string;
-  quantity: number;
-  price: number;
-  subtotal: number;
-}
-
-export type OrderStatus = 'pending' | 'preparing' | 'served' | 'closed';
-
-export interface IOrder extends Document {
-  tableId: mongoose.Types.ObjectId;
-  tableNumber: number;
-  items: IOrderItem[];
-  totalAmount: number;
-  status: OrderStatus;
-  notes?: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-const OrderItemSchema = new Schema<IOrderItem>({
-  productId: {
-    type: Schema.Types.ObjectId,
-    ref: 'Product',
-    required: true
-  },
-  productName: {
-    type: String,
-    required: true
-  },
-  quantity: {
-    type: Number,
-    required: true,
-    min: 1
-  },
-  price: {
-    type: Number,
-    required: true,
-    min: 0
-  },
-  subtotal: {
-    type: Number,
-    required: true,
-    min: 0
-  }
+import { Schema, model } from 'mongoose';
+export const orderStatuses = ['pending', 'preparing', 'served', 'closed'] as const;
+export type OrderStatus = typeof orderStatuses[number];
+const itemSchema = new Schema({
+    productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
+    productName: { type: String, required: true },
+    quantity: { type: Number, required: true, min: 1, max: 20 },
+    price: { type: Number, required: true, min: 0 },
+    subtotal: { type: Number, required: true, min: 0 },
 }, { _id: false });
-
-const OrderSchema = new Schema<IOrder>({
-  tableId: {
-    type: Schema.Types.ObjectId,
-    ref: 'Table',
-    required: true
-  },
-  tableNumber: {
-    type: Number,
-    required: true
-  },
-  items: {
-    type: [OrderItemSchema],
-    required: true,
-    validate: {
-      validator: (items: IOrderItem[]) => items.length > 0,
-      message: 'Order must have at least one item'
-    }
-  },
-  totalAmount: {
-    type: Number,
-    required: true,
-    min: 0
-  },
-  status: {
-    type: String,
-    enum: ['pending', 'preparing', 'served', 'closed'],
-    default: 'pending'
-  },
-  notes: {
-    type: String,
-    maxlength: 500
-  }
-}, {
-  timestamps: true
-});
-
-// Index for efficient queries
-OrderSchema.index({ tableId: 1, status: 1 });
-OrderSchema.index({ createdAt: -1 });
-
-export default mongoose.model<IOrder>('Order', OrderSchema);
-
+const schema = new Schema({
+    restaurantId: { type: Schema.Types.ObjectId, ref: 'Restaurant', required: true, immutable: true },
+    tableId: { type: Schema.Types.ObjectId, ref: 'Table', required: true, immutable: true },
+    tableNumber: { type: Number, required: true },
+    sessionHash: { type: String, required: true, select: false, immutable: true },
+    requestKey: { type: String, required: true, select: false, immutable: true },
+    requestHash: { type: String, required: true, select: false, immutable: true },
+    items: { type: [itemSchema], required: true, validate: (v: unknown[]) => v.length > 0 },
+    totalAmount: { type: Number, required: true, min: 0 },
+    status: { type: String, enum: orderStatuses, default: 'pending' },
+    notes: { type: String, maxlength: 500, default: '' },
+}, { timestamps: true });
+schema.index({ restaurantId: 1, status: 1, createdAt: -1 });
+schema.index({ restaurantId: 1, tableId: 1, sessionHash: 1, requestKey: 1 }, { unique: true });
+export default model('Order', schema);

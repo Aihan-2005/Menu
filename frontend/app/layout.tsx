@@ -1,23 +1,12 @@
-import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
-import './globals.css'
-
-const inter = Inter({ subsets: ['latin'] })
-
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import './globals.css';
 export const metadata: Metadata = {
-  title: 'Café Ordering System',
-  description: 'QR-based digital menu and ordering system',
-}
-
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
+    title: 'Smart Menu', description: 'منوی دیجیتال و مدیریت سفارش',
+    referrer: 'no-referrer',
+};
+export default function RootLayout({ children }: {
+    children: ReactNode;
 }) {
-  return (
-    <html lang="en">
-      <body className={inter.className}>{children}</body>
-    </html>
-  )
+    return <html lang="fa" dir="rtl"><body className="font-sans">{children}</body></html>;
 }
-

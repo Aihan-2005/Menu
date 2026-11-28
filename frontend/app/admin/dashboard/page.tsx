@@ -1,193 +1,71 @@
 'use client';
-
-import { useEffect, useState } from 'react';
+import { useEffect, useState, FormEvent, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { ordersAPI, authAPI } from '@/lib/api';
-import { Order, OrderStatus } from '@/types';
-import OrderCard from '@/components/admin/OrderCard';
-import OrderModal from '@/components/admin/OrderModal';
-
-export default function AdminDashboard() {
-  const router = useRouter();
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [filterStatus, setFilterStatus] = useState<OrderStatus | 'all'>('all');
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-
-  useEffect(() => {
-    checkAuth();
-  }, []);
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      loadOrders();
-      const interval = setInterval(loadOrders, 5000); // Refresh every 5 seconds
-      return () => clearInterval(interval);
+import api, { authAPI, messageOf } from '@/lib/api';
+import { productsAPI } from '@/lib/api/productsAPI';
+import { ordersAPI } from '@/lib/api/ordersAPI';
+import { tablesAPI } from '@/lib/api/tablesAPI';
+import type { Restaurant, User, Product, Table, Order, OrderStatus } from '@/types';
+import { Field, Panel, ErrorBanner, inputClass, buttonClass, secondaryClass, price } from '@/components/phase1/ui';
+const productBlank = { name: '', description: '', category: 'drinks' as Product['category'], price: 0 };
+const transitions: Partial<Record<OrderStatus, OrderStatus>> = { pending: 'preparing', preparing: 'served', served: 'closed' };
+const statusLabel = { pending: 'جدید', preparing: 'در حال آماده‌سازی', served: 'تحویل شده', closed: 'بسته' };
+export default function Dashboard() {
+    const router = useRouter();
+    const [user, setUser] = useState<User | null>(null), [restaurant, setRestaurant] = useState<Restaurant | null>(null), [products, setProducts] = useState<Product[]>([]), [tables, setTables] = useState<Table[]>([]), [orders, setOrders] = useState<Order[]>([]), [error, setError] = useState(''), [busy, setBusy] = useState(false), [p, setP] = useState(productBlank), [tableNumber, setTableNumber] = useState(1), [capacity, setCapacity] = useState(4), [links, setLinks] = useState<Record<string, string>>({});
+    const canEdit = user?.role === 'owner' || user?.role === 'manager';
+    const load = useCallback(async (edit: boolean) => { const [r, t, o, items] = await Promise.all([api.get<Restaurant>('/restaurants/me'), tablesAPI.getAll(), ordersAPI.getAll(), edit ? productsAPI.getAll() : Promise.resolve([])]); setRestaurant(r.data); setTables(t); setOrders(o); setProducts(items); }, []);
+    useEffect(() => { let active = true; (async () => { try {
+        const u = await authAPI.getMe();
+        if (!active)
+            return;
+        if (u.role === 'super_admin') {
+            router.replace('/super-admin');
+            return;
+        }
+        await load(u.role === 'owner' || u.role === 'manager');
+        if (active)
+            setUser(u);
     }
-  }, [isAuthenticated, filterStatus]);
-
-  const checkAuth = async () => {
-    try {
-      await authAPI.getMe();
-      setIsAuthenticated(true);
-    } catch {
-      router.push('/admin/login');
+    catch (e) {
+        if (active)
+            setError(messageOf(e));
+    } })(); return () => { active = false; }; }, [router, load]);
+    useEffect(() => { if (!user)
+        return; let active = true; let running = false; const timer = setInterval(async () => { if (running)
+        return; running = true; try {
+        const data = await ordersAPI.getAll();
+        if (active)
+            setOrders(data);
     }
-  };
-
-  const loadOrders = async () => {
-    try {
-      const status = filterStatus === 'all' ? undefined : filterStatus;
-      const data = await ordersAPI.getAll(status);
-      setOrders(data);
-      setError('');
-    } catch (err: any) {
-      if (err.response?.status === 401) {
-        router.push('/admin/login');
-      } else {
-        setError(err.message || 'Failed to load orders');
-      }
-    } finally {
-      setLoading(false);
+    catch (e) {
+        if (active)
+            setError(messageOf(e));
     }
-  };
-
-  const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
-    try {
-      await ordersAPI.updateStatus(orderId, newStatus);
-      await loadOrders();
-      if (selectedOrder?._id === orderId) {
-        setSelectedOrder({ ...selectedOrder, status: newStatus });
-      }
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to update order status');
+    finally {
+        running = false;
+    } }, 10000); return () => { active = false; clearInterval(timer); }; }, [user]);
+    async function action(work: () => Promise<unknown>) { if (busy)
+        return; setBusy(true); setError(''); try {
+        await work();
+        await load(!!canEdit);
     }
-  };
-
-  const handleDeleteOrder = async (orderId: string) => {
-    if (!confirm('Are you sure you want to close this order?')) return;
-
-    try {
-      await ordersAPI.delete(orderId);
-      await loadOrders();
-      if (selectedOrder?._id === orderId) {
-        setSelectedOrder(null);
-      }
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to delete order');
+    catch (e) {
+        setError(messageOf(e));
     }
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem('auth_token');
-    router.push('/admin/login');
-  };
-
-  // Group orders by table
-  const ordersByTable = orders.reduce((acc, order) => {
-    const tableNum = order.tableNumber;
-    if (!acc[tableNum]) {
-      acc[tableNum] = [];
+    finally {
+        setBusy(false);
+    } }
+    function addProduct(e: FormEvent) { e.preventDefault(); void action(async () => { await productsAPI.create(p); setP(productBlank); }); }
+    function addTable(e: FormEvent) { e.preventDefault(); void action(async () => { await tablesAPI.create({ tableNumber, capacity }); setTableNumber(n => n + 1); }); }
+    const open = (t: Table) => action(async () => { const result = await tablesAPI.openSession(t._id); const url = `${window.location.origin}/menu/${restaurant!.slug}?table=${result.qrCode}#session=${result.token}`; setLinks(old => ({ ...old, [t._id]: url })); });
+    const close = (t: Table) => action(async () => { await tablesAPI.closeSession(t._id); setLinks(old => { const next = { ...old }; delete next[t._id]; return next; }); });
+    const logout = async () => { try {
+        await authAPI.logout();
+        router.replace('/admin/login');
     }
-    acc[tableNum].push(order);
-    return acc;
-  }, {} as Record<number, Order[]>);
-
-  if (loading && !isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cafe-brown mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-50">
-      {/* Header */}
-      <header className="bg-white shadow-sm sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-cafe-brown">☕ Admin Dashboard</h1>
-            <p className="text-sm text-gray-600">Live Order Management</p>
-          </div>
-          <div className="flex items-center gap-4">
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value as OrderStatus | 'all')}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cafe-brown outline-none"
-            >
-              <option value="all">All Orders</option>
-              <option value="pending">Pending</option>
-              <option value="preparing">Preparing</option>
-              <option value="served">Served</option>
-            </select>
-            <button
-              onClick={handleLogout}
-              className="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition-colors"
-            >
-              Logout
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <div className="max-w-7xl mx-auto px-4 py-6">
-        {error && (
-          <div className="mb-6 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg">
-            {error}
-          </div>
-        )}
-
-        {orders.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-xl shadow-md">
-            <p className="text-gray-500 text-lg">No active orders</p>
-            <p className="text-gray-400 text-sm mt-2">Orders will appear here when customers place them</p>
-          </div>
-        ) : (
-          <div className="space-y-6">
-            {Object.entries(ordersByTable)
-              .sort(([a], [b]) => Number(a) - Number(b))
-              .map(([tableNum, tableOrders]) => (
-                <div key={tableNum} className="bg-white rounded-xl shadow-md p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-2xl font-bold text-cafe-brown">
-                      Table {tableNum}
-                    </h2>
-                    <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-semibold">
-                      {tableOrders.length} {tableOrders.length === 1 ? 'order' : 'orders'}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {tableOrders.map((order) => (
-                      <OrderCard
-                        key={order._id}
-                        order={order}
-                        onView={() => setSelectedOrder(order)}
-                        onStatusUpdate={handleStatusUpdate}
-                        onDelete={handleDeleteOrder}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
-          </div>
-        )}
-      </div>
-
-      {selectedOrder && (
-        <OrderModal
-          order={selectedOrder}
-          onClose={() => setSelectedOrder(null)}
-          onStatusUpdate={handleStatusUpdate}
-          onDelete={handleDeleteOrder}
-        />
-      )}
-    </div>
-  );
+    catch (e) {
+        setError(messageOf(e));
+    } };
+    return <main dir="rtl" className="min-h-screen bg-stone-100 p-4 text-stone-900 md:p-8"><div className="mx-auto max-w-6xl space-y-5"><header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-stone-500">پنل مجموعه · {user?.role}</p><h1 className="text-3xl font-bold">{restaurant?.name ?? 'مدیریت سفارش‌ها'}</h1></div><div className="flex gap-2">{restaurant && <a className={secondaryClass} href={`/menu/${restaurant.slug}`} target="_blank" rel="noreferrer">منو</a>}<button onClick={logout} className={secondaryClass}>خروج</button></div></header><ErrorBanner message={error}/>{!user ? <a href="/admin/login" className="underline">بازگشت به ورود</a> : <><Panel title="سفارش‌های باز"><div className="grid gap-3 md:grid-cols-2">{orders.length === 0 && <p>سفارشی وجود ندارد.</p>}{orders.map(o => <article key={o._id} className="rounded-xl border p-4 space-y-2"><div className="flex justify-between"><strong>میز {o.tableNumber}</strong><span>{statusLabel[o.status]}</span></div>{o.items.map(i => <p key={i.productId} className="text-sm">{i.productName} × {i.quantity}</p>)}<strong className="block">{price(o.totalAmount)}</strong>{transitions[o.status] && <button className={buttonClass} disabled={busy} onClick={() => action(() => ordersAPI.updateStatus(o._id, transitions[o.status]!))}>تغییر به {statusLabel[transitions[o.status]!]}</button>}</article>)}</div></Panel><Panel title="میزها و نشست سفارش‌گیری">{canEdit && <form onSubmit={addTable} className="mb-4 grid grid-cols-2 items-end gap-3 md:grid-cols-3"><Field label="شماره میز"><input type="number" min="1" required className={inputClass} value={tableNumber} onChange={e => setTableNumber(Number(e.target.value))}/></Field><Field label="ظرفیت"><input type="number" min="1" max="20" required className={inputClass} value={capacity} onChange={e => setCapacity(Number(e.target.value))}/></Field><button className={buttonClass} disabled={busy}>افزودن میز</button></form>}<div className="space-y-3">{tables.map(t => { const active = t.sessionExpiresAt && new Date(t.sessionExpiresAt).getTime() > Date.now(); return <div key={t._id} className="rounded-xl border p-3 space-y-2"><div className="flex flex-wrap gap-2 items-center"><strong>میز {t.tableNumber}</strong><span className="text-sm text-stone-500">{active ? 'نشست باز' : 'بدون نشست'}</span><button className={secondaryClass} disabled={busy || !t.isActive || !!active} onClick={() => open(t)}>شروع نشست</button><button className={secondaryClass} disabled={busy || !active} onClick={() => close(t)}>پایان نشست</button><a className="text-sm underline" href={`/menu/${restaurant!.slug}?table=${t.qrCode}`} target="_blank" rel="noreferrer">منوی ثابت</a></div>{links[t._id] && <Field label="لینک موقت مشتری (فقط همین نشست)"><input dir="ltr" className={inputClass} readOnly value={links[t._id]} onFocus={e => e.target.select()}/></Field>}</div>; })}</div></Panel>{canEdit && <Panel title="محصولات — نسخه پایه"><form onSubmit={addProduct} className="grid gap-3 md:grid-cols-2"><Field label="نام"><input required className={inputClass} value={p.name} onChange={e => setP({ ...p, name: e.target.value })}/></Field><Field label="توضیحات"><input required className={inputClass} value={p.description} onChange={e => setP({ ...p, description: e.target.value })}/></Field><Field label="دسته"><select className={inputClass} value={p.category} onChange={e => setP({ ...p, category: e.target.value as Product['category'] })}>{['drinks', 'cakes', 'tea', 'food', 'desserts'].map(c => <option key={c}>{c}</option>)}</select></Field><Field label="قیمت (تومان)"><input required type="number" min="0" step="1" className={inputClass} value={p.price} onChange={e => setP({ ...p, price: Number(e.target.value) })}/></Field><button className={buttonClass} disabled={busy}>افزودن محصول</button></form><div className="mt-4 divide-y">{products.map(item => <div key={item._id} className="flex flex-wrap items-center justify-between gap-2 py-3"><span>{item.name} · {price(item.price)}</span><button className={secondaryClass} disabled={busy} onClick={() => action(() => productsAPI.update(item._id, { isAvailable: !item.isAvailable }))}>{item.isAvailable ? 'ناموجود کردن' : 'موجود کردن'}</button></div>)}</div></Panel>}</>}</div></main>;
 }
-

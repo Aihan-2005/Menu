@@ -1,56 +1,64 @@
+export type Role = 'super_admin' | 'owner' | 'manager' | 'waiter';
+export type RestaurantType = 'cafe' | 'restaurant' | 'fast-food';
+export interface Restaurant {
+    _id?: string;
+    name: string;
+    slug: string;
+    type: RestaurantType;
+    isActive?: boolean;
+    theme: {
+        template: 'cafe-minimal' | 'restaurant-classic';
+        primaryColor: string;
+    };
+}
 export interface Product {
-  _id: string;
-  name: string;
-  description: string;
-  category: 'drinks' | 'cakes' | 'tea' | 'food' | 'desserts';
-  price: number;
-  imageUrl?: string;
-  isAvailable: boolean;
-  createdAt: string;
-  updatedAt: string;
+    _id: string;
+    name: string;
+    description: string;
+    category: 'drinks' | 'cakes' | 'tea' | 'food' | 'desserts';
+    price: number;
+    imageUrl?: string;
+    isAvailable: boolean;
+    createdAt?: string;
+    updatedAt?: string;
 }
-
 export interface OrderItem {
-  productId: string;
-  productName: string;
-  quantity: number;
-  price: number;
-  subtotal: number;
+    productId: string;
+    productName: string;
+    quantity: number;
+    price: number;
+    subtotal: number;
 }
-
 export type OrderStatus = 'pending' | 'preparing' | 'served' | 'closed';
-
 export interface Order {
-  _id: string;
-  tableId: string;
-  tableNumber: number;
-  items: OrderItem[];
-  totalAmount: number;
-  status: OrderStatus;
-  notes?: string;
-  createdAt: string;
-  updatedAt: string;
+    _id: string;
+    tableId: string;
+    tableNumber: number;
+    items: OrderItem[];
+    totalAmount: number;
+    status: OrderStatus;
+    notes?: string;
+    createdAt: string;
+    updatedAt: string;
 }
-
 export interface Table {
-  _id: string;
-  tableNumber: number;
-  qrCode: string;
-  isActive: boolean;
-  capacity: number;
-  createdAt: string;
-  updatedAt: string;
+    _id: string;
+    tableNumber: number;
+    qrCode: string;
+    isActive: boolean;
+    capacity: number;
+    sessionExpiresAt?: string | null;
+    createdAt: string;
+    updatedAt: string;
 }
-
 export interface User {
-  id: string;
-  username: string;
-  email: string;
-  role: 'admin' | 'staff';
+    id: string;
+    username: string;
+    email: string;
+    role: Role;
+    restaurantId: string | null;
 }
-
 export interface CartItem {
-  product: Product;
-  quantity: number;
+    product: Product;
+    quantity: number;
 }
-
