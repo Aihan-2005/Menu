@@ -1,61 +1,19 @@
 'use client';
-import { useEffect, useState, FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
-import api, { authAPI, messageOf } from '@/lib/api';
-import type { Restaurant, RestaurantType } from '@/types';
-import { Field, Panel, ErrorBanner, inputClass, buttonClass, secondaryClass } from '@/components/phase1/ui';
-const blank = { name: '', slug: '', type: 'cafe' as RestaurantType, username: '', email: '', password: '' };
-export default function SuperAdmin() {
-    const router = useRouter();
-    const [restaurants, setRestaurants] = useState<Restaurant[]>([]), [form, setForm] = useState(blank), [ready, setReady] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
-    const load = async () => setRestaurants((await api.get<Restaurant[]>('/super-admin/restaurants')).data);
-    useEffect(() => { let active = true; (async () => { try {
-        const user = await authAPI.getMe();
-        if (!active)
-            return;
-        if (user.role !== 'super_admin') {
-            router.replace('/admin/dashboard');
-            return;
-        }
-        await load();
-        if (active)
-            setReady(true);
-    }
-    catch (e) {
-        if (active) {
-            setError(messageOf(e));
-            router.replace('/admin/login');
-        }
-    } })(); return () => { active = false; }; }, [router]);
-    async function create(e: FormEvent) { e.preventDefault(); if (busy)
-        return; setBusy(true); setError(''); try {
-        await api.post('/super-admin/restaurants', { name: form.name, slug: form.slug, type: form.type, owner: { username: form.username, email: form.email, password: form.password } });
-        setForm(blank);
-        await load();
-    }
-    catch (e) {
-        setError(messageOf(e));
-    }
-    finally {
-        setBusy(false);
-    } }
-    async function toggle(r: Restaurant) { if (busy)
-        return; setBusy(true); setError(''); try {
-        await api.patch(`/super-admin/restaurants/${r._id}/status`, { isActive: !r.isActive });
-        await load();
-    }
-    catch (e) {
-        setError(messageOf(e));
-    }
-    finally {
-        setBusy(false);
-    } }
-    async function logout() { try {
-        await authAPI.logout();
-        router.replace('/admin/login');
-    }
-    catch (e) {
-        setError(messageOf(e));
-    } }
-    return <main dir="rtl" className="min-h-screen bg-stone-100 p-4 text-stone-900 md:p-8"><div className="mx-auto max-w-6xl space-y-5"><header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-stone-500">Smart Menu / Platform</p><h1 className="text-3xl font-bold">مدیریت مرکزی</h1></div><button className={secondaryClass} onClick={logout}>خروج</button></header><ErrorBanner message={error}/>{!ready ? <p>در حال بررسی دسترسی…</p> : <><div className="grid grid-cols-2 gap-3"><Panel title="مجموعه‌ها"><p className="text-3xl font-bold">{restaurants.length}</p></Panel><Panel title="فعال"><p className="text-3xl font-bold">{restaurants.filter(r => r.isActive).length}</p></Panel></div><Panel title="ایجاد مجموعه و مالک"><form onSubmit={create} className="grid gap-3 md:grid-cols-2">{([{ key: 'name', label: 'نام مجموعه' }, { key: 'slug', label: 'شناسه انگلیسی آدرس' }, { key: 'username', label: 'نام کاربری مالک' }, { key: 'email', label: 'ایمیل مالک' }, { key: 'password', label: 'رمز اولیه مالک' }] as const).map(f => <Field key={f.key} label={f.label}><input className={inputClass} type={f.key === 'password' ? 'password' : f.key === 'email' ? 'email' : 'text'} minLength={f.key === 'password' ? 12 : undefined} autoComplete={f.key === 'password' ? 'new-password' : undefined} value={form[f.key]} required onChange={e => setForm(old => ({ ...old, [f.key]: e.target.value }))}/></Field>)}<Field label="نوع مجموعه"><select className={inputClass} value={form.type} onChange={e => setForm(old => ({ ...old, type: e.target.value as RestaurantType }))}><option value="cafe">کافه</option><option value="restaurant">رستوران</option><option value="fast-food">فست فود</option></select></Field><button className={buttonClass} disabled={busy}>ایجاد مجموعه</button></form></Panel><Panel title="مجموعه‌های ثبت‌شده"><div className="divide-y divide-stone-100">{restaurants.map(r => <div key={r._id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><strong>{r.name}</strong><p dir="ltr" className="text-sm text-stone-500">{r.slug} · {r.type}</p></div><div className="flex items-center gap-2"><a className="underline" href={`/menu/${r.slug}`} target="_blank" rel="noreferrer">منو</a><button className={secondaryClass} onClick={() => toggle(r)} disabled={busy}>{r.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'}</button></div></div>)}</div></Panel></>}</div></main>;
+import { useRef, useState, type FormEvent } from 'react';
+import { useProtectedPage } from '@/hooks/useProtectedPage';
+import { useResource } from '@/hooks/useResource';
+import { superAdminAPI } from '@/lib/api/superAdminAPI';
+import { messageOf } from '@/lib/api';
+import type { ManagedRestaurant, RestaurantType } from '@/types';
+import { Field, Panel, ErrorBanner, Notice, inputClass, buttonClass, secondaryClass } from '@/components/phase1/ui';
+const blank={name:'',slug:'',type:'cafe' as RestaurantType,username:'',email:'',password:''};
+const kinds={cafe:'کافه',restaurant:'رستوران','fast-food':'فست‌فود'};
+function Platform(){
+ const restaurants=useResource(superAdminAPI.list,[]);const [form,setForm]=useState(blank);const [search,setSearch]=useState('');const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');const lock=useRef(false);
+ async function action(work:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await work();await restaurants.reload();}catch(e){setError(messageOf(e));}finally{lock.current=false;setBusy(false);}}
+ function create(e:FormEvent){e.preventDefault();if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug)||form.slug.length<3||form.slug.length>64){setError('شناسه آدرس باید ۳ تا ۶۴ کاراکتر انگلیسی کوچک، عدد یا خط تیره بین کلمات باشد.');return;}if(new TextEncoder().encode(form.password).length>72){setError('رمز عبور نباید بیش از ۷۲ بایت باشد.');return;}void action(async()=>{const result=await superAdminAPI.create({name:form.name.trim(),slug:form.slug,type:form.type,owner:{username:form.username.trim(),email:form.email.trim(),password:form.password}});setForm(blank);restaurants.replace(old=>[result.restaurant,...old.filter(r=>r._id!==result.restaurant._id)]);setNotice(`مجموعه ${result.restaurant.name} ایجاد شد.`);});}
+ function toggle(r:ManagedRestaurant){if(!confirm(`${r.name} ${r.isActive?'غیرفعال':'فعال'} شود؟`))return;void action(async()=>{const updated=await superAdminAPI.setActive(r._id,!r.isActive);restaurants.replace(old=>old.map(x=>x._id===updated._id?updated:x));setNotice('وضعیت مجموعه تغییر کرد.');});}
+ const list=restaurants.data.filter(r=>`${r.name} ${r.slug}`.toLowerCase().includes(search.trim().toLowerCase()));
+ return <><ErrorBanner message={error||restaurants.error}/>{notice&&<Notice>{notice}</Notice>}<div className="grid grid-cols-2 gap-3"><Panel title="مجموعه‌های دریافت‌شده"><p className="text-3xl font-bold">{restaurants.loading?'…':restaurants.data.length}</p></Panel><Panel title="فعال"><p className="text-3xl font-bold">{restaurants.loading?'…':restaurants.data.filter(r=>r.isActive).length}</p></Panel></div><Panel title="ایجاد مجموعه و مالک"><form onSubmit={create} className="grid gap-3 md:grid-cols-2"><Field label="نام مجموعه"><input className={inputClass} required minLength={2} maxLength={100} disabled={busy} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></Field><Field label="شناسه آدرس"><input dir="ltr" className={inputClass} required minLength={3} maxLength={64} pattern="[a-z0-9]+(-[a-z0-9]+)*" disabled={busy} value={form.slug} onChange={e=>setForm({...form,slug:e.target.value.toLowerCase()})}/></Field><Field label="نوع مجموعه"><select className={inputClass} disabled={busy} value={form.type} onChange={e=>setForm({...form,type:e.target.value as RestaurantType})}>{Object.entries(kinds).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></Field><Field label="نام کاربری مالک"><input className={inputClass} required minLength={3} maxLength={50} disabled={busy} value={form.username} onChange={e=>setForm({...form,username:e.target.value})}/></Field><Field label="ایمیل مالک"><input dir="ltr" type="email" className={inputClass} required maxLength={254} disabled={busy} value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></Field><Field label="رمز اولیه مالک"><input type="password" autoComplete="new-password" className={inputClass} required minLength={12} maxLength={72} disabled={busy} value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></Field><button className={buttonClass} disabled={busy}>{busy?'در حال انجام…':'ایجاد مجموعه'}</button></form></Panel><Panel title="مجموعه‌های ثبت‌شده"><div className="flex gap-2 items-end mb-3"><div className="flex-1"><Field label="جست‌وجو"><input className={inputClass} value={search} onChange={e=>setSearch(e.target.value)}/></Field></div><button className={secondaryClass} onClick={()=>void restaurants.reload()}>بروزرسانی</button></div>{restaurants.loading?<Notice>در حال دریافت مجموعه‌ها…</Notice>:!list.length&&!restaurants.error?<Notice>مجموعه‌ای یافت نشد.</Notice>:<div className="divide-y">{list.map(r=><article key={r._id} className="flex flex-wrap justify-between items-center py-3 gap-3"><div><strong>{r.name}</strong><p className="text-sm text-stone-600">{kinds[r.type]} · {r.isActive?'فعال':'غیرفعال'} · <bdi>{r.slug}</bdi></p></div><div className="flex gap-2">{r.isActive&&<a href={`/menu/${encodeURIComponent(r.slug)}`} target="_blank" rel="noreferrer" className={secondaryClass}>منو</a>}<button disabled={busy} className={secondaryClass} onClick={()=>toggle(r)}>{r.isActive?'غیرفعال‌سازی':'فعال‌سازی'}</button></div></article>)}</div>}<p className="text-xs text-stone-500 mt-3">API فعلی حداکثر ۲۰۰ مجموعه را برمی‌گرداند.</p></Panel></>;
 }
+export default function SuperAdmin(){const auth=useProtectedPage('platform');return <main dir="rtl" className="min-h-screen bg-stone-100 p-4 text-stone-900 md:p-8"><div className="mx-auto max-w-6xl space-y-5"><header className="flex justify-between items-center gap-3"><div><p className="text-sm text-stone-500">Smart Menu / Platform</p><h1 className="text-3xl font-bold">مدیریت مرکزی</h1></div><button disabled={auth.loggingOut} className={secondaryClass} onClick={()=>void auth.logout()}>خروج</button></header><ErrorBanner message={auth.error}/>{auth.loading?<Notice>در حال بررسی دسترسی…</Notice>:auth.user?<Platform key={auth.user.id}/>:<><button className={secondaryClass} onClick={auth.retry}>تلاش مجدد</button><a className="mr-3 underline" href="/admin/login">ورود</a></>}</div></main>;}

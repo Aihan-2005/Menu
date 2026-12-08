@@ -62,3 +62,20 @@ export interface CartItem {
     product: Product;
     quantity: number;
 }
+
+export type Theme = Restaurant['theme'];
+export type ManagedRestaurant = Restaurant & { _id: string; isActive: boolean };
+export interface StaffMember {
+  _id: string;
+  username: string;
+  email: string;
+  role: Exclude<Role, 'super_admin'>;
+  isActive: boolean;
+}
+export interface CreateStaffInput {
+  username: string;
+  email: string;
+  password: string;
+  role: 'manager' | 'waiter';
+}
+export interface OrderDraftItem { productId: string; quantity: number; }

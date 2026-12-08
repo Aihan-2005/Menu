@@ -1,0 +1,14 @@
+'use client';
+import { useRef, useState, type FormEvent } from 'react';
+import { useResource } from '@/hooks/useResource';
+import { restaurantsAPI } from '@/lib/api/restaurantsAPI';
+import { messageOf } from '@/lib/api';
+import type { CreateStaffInput } from '@/types';
+import { Panel, Field, ErrorBanner, Notice, inputClass, buttonClass, secondaryClass } from '@/components/phase1/ui';
+const blank:CreateStaffInput={username:'',email:'',password:'',role:'waiter'};
+const labels={owner:'مالک',manager:'مدیر',waiter:'گارسون'};
+export default function StaffPanel({owner}:{owner:boolean}){
+ const staff=useResource(restaurantsAPI.staff,[]);const [form,setForm]=useState(blank);const [busy,setBusy]=useState(false),[error,setError]=useState('');const lock=useRef(false);
+ async function submit(e:FormEvent){e.preventDefault();if(lock.current)return;if(new TextEncoder().encode(form.password).length>72){setError('رمز عبور نباید بیش از ۷۲ بایت باشد.');return;}lock.current=true;setBusy(true);setError('');try{await restaurantsAPI.createStaff({...form,email:form.email.trim(),username:form.username.trim()});setForm(blank);await staff.reload();}catch(e){setError(messageOf(e));}finally{setBusy(false);lock.current=false;}}
+ return <Panel title="کارکنان مجموعه"><ErrorBanner message={error||staff.error}/>{owner&&<form onSubmit={submit} className="grid gap-3 md:grid-cols-2 mb-4"><Field label="نام کاربری"><input className={inputClass} required minLength={3} maxLength={50} disabled={busy} value={form.username} onChange={e=>setForm({...form,username:e.target.value})}/></Field><Field label="ایمیل"><input className={inputClass} required type="email" dir="ltr" maxLength={254} disabled={busy} value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></Field><Field label="رمز اولیه (حداقل ۱۲ کاراکتر)"><input className={inputClass} required type="password" autoComplete="new-password" minLength={12} maxLength={72} disabled={busy} value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></Field><Field label="نقش"><select className={inputClass} disabled={busy} value={form.role} onChange={e=>setForm({...form,role:e.target.value as CreateStaffInput['role']})}><option value="waiter">گارسون</option><option value="manager">مدیر</option></select></Field><button className={buttonClass} disabled={busy}>{busy?'در حال ایجاد…':'ایجاد حساب'}</button></form>}{staff.loading?<Notice>در حال دریافت کارکنان…</Notice>:<div className="divide-y">{staff.data.map(s=><div key={s._id} className="flex flex-wrap gap-2 justify-between py-3"><div><strong>{s.username}</strong><p dir="ltr" className="text-sm text-stone-500 break-all">{s.email}</p></div><span>{labels[s.role]} · {s.isActive?'فعال':'غیرفعال'}</span></div>)}</div>}<button className={`${secondaryClass} mt-3`} onClick={()=>void staff.reload()}>بروزرسانی</button></Panel>;
+}
