@@ -1,34 +1,187 @@
 'use client';
-import { useRef, useState, useEffect, type FormEvent } from 'react';
+
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useResource } from '@/hooks/useResource';
 import { tablesAPI } from '@/lib/api/tablesAPI';
 import { messageOf } from '@/lib/api';
 import type { Table } from '@/types';
-import { QRCodeSVG } from 'qrcode.react';
-import { Panel, Field, ErrorBanner, Notice, inputClass, buttonClass, secondaryClass } from '@/components/phase1/ui';
-export default function TablesPanel({ slug, canEdit }: { slug:string;canEdit:boolean }) {
+import { ErrorBanner, Field, inputClass, Notice } from '@/components/phase1/ui';
+import { Badge, dashboardAction, dashboardPrimary, localDate, Metric, number, tableStatus, tableStatuses } from './dashboardUI';
+
+const states = ['ready', 'open', 'disabled'] as const;
+type TableFilter = 'all' | typeof states[number];
+
+export default function TablesPanel({ slug, canEdit }: { slug: string; canEdit: boolean }) {
   const tables = useResource(tablesAPI.getAll, [], 15000);
-  const [number, setNumber] = useState('1'), [capacity,setCapacity] = useState('4');
-  const [editing,setEditing] = useState<string|null>(null);
-  const [links,setLinks] = useState<Record<string,{url:string;expiresAt:string}>>({});
-  const [origin,setOrigin] = useState('');
-  const [qr,setQR] = useState<string|null>(null);
-  const [busy,setBusy] = useState(false), [error,setError] = useState('');
+  const [tableNumber, setTableNumber] = useState('1');
+  const [capacity, setCapacity] = useState('4');
+  const [editing, setEditing] = useState<string | null>(null);
+  const [links, setLinks] = useState<Record<string, { url: string; expiresAt: string }>>({});
+  const [origin, setOrigin] = useState('');
+  const [qr, setQR] = useState<string | null>(null);
+  const [filter, setFilter] = useState<TableFilter>('all');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [now, setNow] = useState(Date.now);
   const lock = useRef(false);
-  useEffect(() => {setOrigin(window.location.origin);},[]);
-  const clear = (id:string) => setLinks(old => {const next={...old};delete next[id];return next;});
-  async function action(work:()=>Promise<void>) {if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await work();await tables.reload();}catch(e){setError(messageOf(e));}finally{lock.current=false;setBusy(false);}}
-  function submit(e:FormEvent){e.preventDefault();const n=Number(number),c=Number(capacity);if(!Number.isInteger(n)||n<1||n>10000||!Number.isInteger(c)||c<1||c>20){setError('شماره و ظرفیت میز معتبر نیست.');return;}void action(async()=>{if(editing){await tablesAPI.update(editing,{tableNumber:n,capacity:c});}else{await tablesAPI.create({tableNumber:n,capacity:c});setNumber(String(Math.min(n+1,10000)));}setEditing(null);});}
-  function open(t:Table){void action(async()=>{const r=await tablesAPI.openSession(t._id);const url=`${window.location.origin}/menu/${encodeURIComponent(slug)}?table=${encodeURIComponent(r.qrCode)}#session=${encodeURIComponent(r.token)}`;setLinks(old=>({...old,[t._id]:{url,expiresAt:r.expiresAt}}));});}
-  function close(t:Table){if(!confirm('نشست میز بسته شود؟ لینک موقت دیگر معتبر نخواهد بود.'))return;void action(async()=>{await tablesAPI.closeSession(t._id);clear(t._id);});}
-  return <Panel title="میزها و نشست سفارش‌گیری"><ErrorBanner message={error||tables.error}/>
-    {canEdit && <form onSubmit={submit} className="grid gap-3 md:grid-cols-3 items-end mb-4"><Field label="شماره میز"><input className={inputClass} type="number" min="1" max="10000" step="1" required value={number} disabled={busy} onChange={e=>setNumber(e.target.value)}/></Field><Field label="ظرفیت"><input className={inputClass} type="number" min="1" max="20" step="1" required value={capacity} disabled={busy} onChange={e=>setCapacity(e.target.value)}/></Field><div className="flex gap-2"><button className={buttonClass} disabled={busy}>{editing?'ذخیره':'افزودن میز'}</button>{editing&&<button type="button" className={secondaryClass} disabled={busy} onClick={()=>setEditing(null)}>انصراف</button>}</div></form>}
-    {tables.loading ? <Notice>در حال دریافت میزها…</Notice> : !tables.data.length&&!tables.error ? <Notice>میزی ثبت نشده است.</Notice> : <div className="space-y-3">{tables.data.map(t=>{const active=t.isActive&&!!t.sessionExpiresAt&&Date.parse(t.sessionExpiresAt)>Date.now();const link=links[t._id];const validLink=active&&link&&Date.parse(link.expiresAt)===Date.parse(t.sessionExpiresAt!);const fixed=`${origin}/menu/${encodeURIComponent(slug)}?table=${encodeURIComponent(t.qrCode)}`;return <article key={t._id} className="border rounded-xl p-3 space-y-3"><div className="flex flex-wrap items-center gap-3"><strong>میز {t.tableNumber}</strong><span className="text-sm">ظرفیت {t.capacity} · {!t.isActive?'غیرفعال':active?'نشست باز':'بدون نشست'}</span><button className={secondaryClass} disabled={busy||!t.isActive||active} onClick={()=>open(t)}>شروع نشست</button><button className={secondaryClass} disabled={busy||!active} onClick={()=>close(t)}>پایان نشست</button><button className={secondaryClass} onClick={()=>setQR(qr===t._id?null:t._id)}>QR ثابت</button>{canEdit&&<><button className={secondaryClass} disabled={busy} onClick={()=>{setEditing(t._id);setNumber(String(t.tableNumber));setCapacity(String(t.capacity));}}>ویرایش</button><button className={secondaryClass} disabled={busy} onClick={()=>{if(t.isActive&&!confirm('میز غیرفعال و نشست آن بسته شود؟'))return;void action(async()=>{await tablesAPI.update(t._id,{isActive:!t.isActive});clear(t._id);});}}>{t.isActive?'غیرفعال کردن':'فعال کردن'}</button></>}</div>
-      {qr===t._id&&origin&&<div className="flex flex-wrap gap-4 items-center"><div className="bg-white p-2"><QRCodeSVG value={fixed} size={160} level="M"/></div><a className="underline" href={fixed} target="_blank" rel="noreferrer">باز کردن منوی ثابت</a></div>}
-      {active&&<p className="text-xs text-stone-500">اعتبار تا {new Date(t.sessionExpiresAt!).toLocaleString('fa-IR')}</p>}
-      {validLink&&<><Field label="لینک موقت (محرمانه؛ فقط برای مشتری این میز)"><input dir="ltr" readOnly className={inputClass} value={link.url} onFocus={e=>e.target.select()}/></Field><div className="inline-block bg-white p-2"><QRCodeSVG value={link.url} size={160} level="M"/></div><p className="text-xs">این لینک فقط در همین صفحه نگه‌داری می‌شود.</p></>}
-      {active&&!validLink&&<Notice>لینک نشست قبلاً ایجاد شده و سرور فقط هش آن را نگه می‌دارد. اگر لینک در دسترس نیست، پس از هماهنگی با مشتری نشست را ببندید و نشست جدید بسازید.</Notice>}
-    </article>;})}</div>}
-    <button className={`${secondaryClass} mt-3`} onClick={()=>void tables.reload()}>بروزرسانی</button>
-  </Panel>;
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+    const timer = window.setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  function clearLink(id: string) {
+    setLinks(old => {
+      const next = { ...old };
+      delete next[id];
+      return next;
+    });
+  }
+
+  function replaceTable(updated: Table) {
+    tables.replace(old => [...old.filter(table => table._id !== updated._id), updated].sort((a, b) => a.tableNumber - b.tableNumber));
+  }
+
+  async function action(work: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await work();
+      await tables.reload();
+    } catch (error) {
+      setError(messageOf(error));
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const n = Number(tableNumber);
+    const c = Number(capacity);
+    if (!Number.isInteger(n) || n < 1 || n > 10000 || !Number.isInteger(c) || c < 1 || c > 20) {
+      setError('شماره و ظرفیت میز معتبر نیست.');
+      return;
+    }
+    void action(async () => {
+      const values = { tableNumber: n, capacity: c };
+      if (editing) replaceTable(await tablesAPI.update(editing, values));
+      else {
+        replaceTable(await tablesAPI.create(values));
+        setTableNumber(String(Math.min(n + 1, 10000)));
+      }
+      setEditing(null);
+    });
+  }
+
+  function open(table: Table) {
+    void action(async () => {
+      const session = await tablesAPI.openSession(table._id);
+      const url = `${window.location.origin}/menu/${encodeURIComponent(slug)}?table=${encodeURIComponent(session.qrCode)}#session=${encodeURIComponent(session.token)}`;
+      setLinks(old => ({ ...old, [table._id]: { url, expiresAt: session.expiresAt } }));
+      replaceTable({ ...table, sessionExpiresAt: session.expiresAt });
+    });
+  }
+
+  function close(table: Table) {
+    if (!confirm('نشست میز بسته شود؟ لینک موقت دیگر معتبر نخواهد بود.')) return;
+    void action(async () => {
+      await tablesAPI.closeSession(table._id);
+      clearLink(table._id);
+      replaceTable({ ...table, sessionExpiresAt: null });
+    });
+  }
+
+  function toggle(table: Table) {
+    if (table.isActive && !confirm('میز غیرفعال و نشست آن بسته شود؟')) return;
+    void action(async () => {
+      replaceTable(await tablesAPI.update(table._id, { isActive: !table.isActive }));
+      clearLink(table._id);
+    });
+  }
+
+  const rows = tables.data.map(table => ({ table, status: tableStatus(table, now) }));
+  const shown = rows.filter(row => filter === 'all' || row.status === filter);
+
+  return (
+    <section aria-labelledby="tables-title" className="space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="tables-title" className="text-2xl font-extrabold">وضعیت میزها</h2>
+          <p className="mt-1 text-sm text-stone-600">نشست‌های سفارش‌گیری و لینک اختصاصی هر میز</p>
+        </div>
+        <button className={dashboardAction} onClick={() => void tables.reload()}>به‌روزرسانی</button>
+      </header>
+      <dl className="grid grid-cols-3 gap-2">
+        {states.map(status => (
+          <Metric key={status} label={tableStatuses[status].label}>{tables.loading || (tables.error && !rows.length) ? '—' : number(rows.filter(row => row.status === status).length)}</Metric>
+        ))}
+      </dl>
+      <ErrorBanner message={error || tables.error} />
+      {canEdit && (
+        <form aria-label="مدیریت میز" onSubmit={submit} className="grid grid-cols-2 items-end gap-3 rounded-2xl border border-[#dedfd7] bg-[#fffefa] p-4 md:grid-cols-3">
+          <Field label="شماره میز"><input className={inputClass} type="number" min="1" max="10000" required value={tableNumber} disabled={busy} onChange={event => setTableNumber(event.target.value)} /></Field>
+          <Field label="ظرفیت"><input className={inputClass} type="number" min="1" max="20" required value={capacity} disabled={busy} onChange={event => setCapacity(event.target.value)} /></Field>
+          <div className="col-span-2 flex flex-wrap gap-2 md:col-span-1">
+            <button className={dashboardPrimary} disabled={busy}>{editing ? 'ذخیرهٔ میز' : 'افزودن میز'}</button>
+            {editing && <button type="button" className={dashboardAction} disabled={busy} onClick={() => setEditing(null)}>انصراف</button>}
+          </div>
+        </form>
+      )}
+      <div className="flex flex-wrap gap-2" aria-label="فیلتر وضعیت میز">
+        {(['all', ...states] as const).map(status => (
+          <button key={status} type="button" aria-pressed={status === filter}
+            className={status === filter ? dashboardPrimary : dashboardAction} onClick={() => setFilter(status)}>
+            {status === 'all' ? 'همهٔ میزها' : tableStatuses[status].label}
+          </button>
+        ))}
+      </div>
+      {tables.loading ? <Notice>در حال دریافت میزها…</Notice>
+        : shown.length === 0 ? !tables.error && <Notice>{rows.length ? 'میزی در این وضعیت وجود ندارد.' : 'میزی ثبت نشده است.'}</Notice>
+        : <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {shown.map(({ table, status }) => {
+            const link = links[table._id];
+            const validLink = status === 'open' && link && Date.parse(link.expiresAt) === Date.parse(table.sessionExpiresAt!);
+            const fixed = `${origin}/menu/${encodeURIComponent(slug)}?table=${encodeURIComponent(table.qrCode)}`;
+            return (
+              <article key={table._id} className="min-w-0 space-y-3 rounded-2xl border border-[#dedfd7] bg-[#fffefa] p-4">
+                <header className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-lg font-extrabold">میز {number(table.tableNumber)}</h3>
+                    <p className="text-sm text-stone-600">ظرفیت {number(table.capacity)} نفر</p>
+                  </div>
+                  <Badge className={tableStatuses[status].tone}>{tableStatuses[status].label}</Badge>
+                </header>
+                {status === 'open' && <p className="text-sm text-stone-700">اعتبار تا {localDate.format(new Date(table.sessionExpiresAt!))}</p>}
+                <div className="flex flex-wrap gap-2">
+                  {status === 'open' ? <button className={dashboardAction} disabled={busy} onClick={() => close(table)}>پایان نشست</button>
+                    : <button className={dashboardPrimary} disabled={busy || status === 'disabled'} onClick={() => open(table)}>شروع نشست</button>}
+                  <button className={dashboardAction} aria-expanded={qr === table._id} onClick={() => setQR(qr === table._id ? null : table._id)}>QR ثابت</button>
+                  {canEdit && <>
+                    <button className={dashboardAction} disabled={busy} onClick={() => { setEditing(table._id); setTableNumber(String(table.tableNumber)); setCapacity(String(table.capacity)); }}>ویرایش</button>
+                    <button className={dashboardAction} disabled={busy} onClick={() => toggle(table)}>{table.isActive ? 'غیرفعال کردن' : 'فعال کردن'}</button>
+                  </>}
+                </div>
+                {qr === table._id && origin && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-stone-200 bg-white p-2">
+                  <QRCodeSVG value={fixed} size={144} level="M" includeMargin />
+                  <a className="text-sm font-bold text-[#16473a] underline" href={fixed} target="_blank" rel="noreferrer">باز کردن منوی ثابت</a>
+                </div>}
+                {validLink && <div className="space-y-2 rounded-xl bg-[#eaf4ed] p-3">
+                  <Field label="لینک موقت (محرمانه؛ فقط برای مشتری این میز)">
+                    <input dir="ltr" readOnly className={inputClass} value={link.url} onFocus={event => event.target.select()} />
+                  </Field>
+                  <div className="inline-block rounded-xl bg-white"><QRCodeSVG value={link.url} size={144} level="M" includeMargin /></div>
+                </div>}
+                {status === 'open' && !validLink && <Notice>لینک موقت در دستگاهی که نشست را شروع کرده قابل مشاهده است.</Notice>}
+              </article>
+            );
+          })}
+        </div>}
+    </section>
+  );
 }

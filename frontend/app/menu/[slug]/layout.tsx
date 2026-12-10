@@ -1,12 +1,6 @@
-import localFont from 'next/font/local';
+import { vazirmatn } from '@/fonts/vazirmatn';
 import type { ReactNode } from 'react';
 import MenuSession from './MenuSession';
-
-const vazirmatn = localFont({
-  src: './fonts/Vazirmatn.woff2',
-  weight: '100 900',
-  display: 'swap',
-});
 
 export default function MenuLayout({ children, params }: {
   children: ReactNode;

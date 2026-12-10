@@ -110,7 +110,7 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
      </div>
      {restaurant && (
       <button type="button" onClick={() => setPanel('cart')} className="inline-flex items-center gap-3 rounded-full bg-[#fffdf8] px-4 py-2.5 text-sm font-bold text-stone-900 shadow-sm hover:bg-stone-100">
-       سبد خرید <span aria-live="polite" className="grid min-w-7 place-items-center rounded-full bg-stone-900 px-2 py-1 text-xs text-white">{count.toLocaleString('fa-IR')}</span>
+       سفارش‌های شما <span aria-live="polite" className="grid min-w-7 place-items-center rounded-full bg-stone-900 px-2 py-1 text-xs text-white">{count.toLocaleString('fa-IR')}</span>
       </button>
      )}
     </div>
@@ -197,7 +197,7 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
      {count > 0 ? (
       <button type="button" onClick={() => setPanel('cart')} className="pointer-events-auto rounded-full bg-stone-900 px-4 py-3 text-sm font-bold text-white shadow-lg hover:bg-stone-700">
-       مشاهده سبد · {count.toLocaleString('fa-IR')}
+       مشاهده سفارش‌های شما · {count.toLocaleString('fa-IR')}
       </button>
      ) : <span />}
      <button type="button" aria-label="باز کردن دستیار منو" aria-haspopup="dialog" onClick={() => setPanel('chat')} className="pointer-events-auto grid size-14 shrink-0 place-items-center rounded-full bg-[#24483a] text-sm font-black tracking-wide text-white shadow-lg ring-4 ring-white hover:bg-[#32614f] sm:size-16">

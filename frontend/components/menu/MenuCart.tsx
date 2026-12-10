@@ -23,9 +23,9 @@ export default function MenuCart({
   onSubmit: () => void;
 }) {
   return (
-    <MenuDialog title="سبد خرید" side="right" onClose={onClose}>
+    <MenuDialog title="سفارش‌های شما" side="right" onClose={onClose}>
       <div className="space-y-3 overflow-y-auto overscroll-contain p-5">
-        {!items.length && <Notice>سبد خرید خالی است.</Notice>}
+        {!items.length && <Notice>هنوز محصولی انتخاب نکرده‌اید.</Notice>}
         {items.map(({ productId, quantity }) => {
           const product = products.find(item => item._id === productId);
           const name = product?.name ?? 'محصول حذف‌شده';

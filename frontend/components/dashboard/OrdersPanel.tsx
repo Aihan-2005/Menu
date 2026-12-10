@@ -1,37 +1,127 @@
 'use client';
+
 import { useRef, useState } from 'react';
 import { useResource } from '@/hooks/useResource';
 import { ordersAPI } from '@/lib/api/ordersAPI';
 import { messageOf } from '@/lib/api';
 import { nextStatus, orderLabels } from '@/lib/menuRules';
-import type { OrderStatus } from '@/types';
-import { Panel, ErrorBanner, buttonClass, secondaryClass, price, Notice } from '@/components/phase1/ui';
+import type { Order, OrderStatus } from '@/types';
+import { ErrorBanner, Notice, price } from '@/components/phase1/ui';
+import { dashboardAction, dashboardPrimary, localDate, Metric, number, OrderBadge } from './dashboardUI';
+
+const activeStatuses = ['pending', 'preparing', 'served'] as const;
+const loadClosed = () => ordersAPI.getAll('closed');
+
+function OrderList({ orders, busyId, advance }: {
+  orders: Order[];
+  busyId?: string | null;
+  advance?: (id: string, status: OrderStatus) => void;
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      {orders.map(order => {
+        const next = nextStatus[order.status];
+        return (
+          <article key={order._id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#dedfd7] bg-[#fffefa] p-4 sm:p-5">
+            <header className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="text-lg font-extrabold">میز {number(order.tableNumber)}</h3>
+                <p className="mt-1 text-xs text-stone-600">{localDate.format(new Date(order.createdAt))} · <bdi>{order._id.slice(-6)}</bdi></p>
+              </div>
+              <OrderBadge status={order.status} />
+            </header>
+            <ul className="flex-1 divide-y divide-stone-100 border-y border-stone-100">
+              {order.items.map((item, index) => (
+                <li key={`${item.productId}-${index}`} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 text-sm">
+                  <span className="min-w-0 break-words">{item.productName} × {number(item.quantity)}</span>
+                  <span className="shrink-0">{price(item.subtotal)}</span>
+                </li>
+              ))}
+            </ul>
+            {order.notes && <p className="break-words rounded-lg bg-stone-100 p-2 text-sm">توضیحات: {order.notes}</p>}
+            <footer className="flex flex-wrap items-center justify-between gap-2">
+              <strong>{price(order.totalAmount)}</strong>
+              {next && advance && (
+                <button className={dashboardPrimary} disabled={!!busyId} onClick={() => advance(order._id, next)}>
+                  {busyId === order._id ? 'در حال ثبت…' : `تغییر به ${orderLabels[next]}`}
+                </button>
+              )}
+            </footer>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function OrderHistory() {
+  const orders = useResource(loadClosed, [], 15000);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-stone-600">آخرین سفارش‌های بسته‌شده</p>
+        <button className={dashboardAction} onClick={() => void orders.reload()}>به‌روزرسانی</button>
+      </div>
+      <ErrorBanner message={orders.error} />
+      {orders.loading ? <Notice>در حال دریافت سفارش‌های بسته‌شده…</Notice>
+        : orders.data.length > 0 ? <OrderList orders={orders.data} />
+        : !orders.error && <Notice>سفارش بسته‌شده‌ای وجود ندارد.</Notice>}
+    </div>
+  );
+}
+
 export default function OrdersPanel() {
   const orders = useResource(ordersAPI.getAll, [], 10000);
   const lock = useRef(false);
-  const [busy, setBusy] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [filter, setFilter] = useState<'all' | OrderStatus>('all');
+
   async function advance(id: string, status: OrderStatus) {
     if (lock.current) return;
-    lock.current = true; setBusy(true); setError('');
+    lock.current = true;
+    setBusyId(id);
+    setError('');
     try {
       const updated = await ordersAPI.updateStatus(id, status);
-      orders.replace(old => updated.status === 'closed' ? old.filter(o => o._id !== id) : old.map(o => o._id === id ? updated : o));
-    } catch (e) { setError(messageOf(e)); }
-    finally { await orders.reload(); lock.current = false; setBusy(false); }
+      orders.replace(old => updated.status === 'closed' ? old.filter(order => order._id !== id) : old.map(order => order._id === id ? updated : order));
+    } catch (error) {
+      setError(messageOf(error));
+    } finally {
+      await orders.reload();
+      lock.current = false;
+      setBusyId(null);
+    }
   }
-  return <Panel title="سفارش‌های باز">
-    <div className="mb-3 flex justify-between items-center"><p className="text-sm text-stone-500">به‌روزرسانی خودکار هر ۱۰ ثانیه</p><button className={secondaryClass} onClick={() => void orders.reload()}>بروزرسانی</button></div>
-    <ErrorBanner message={error || orders.error}/>
-    {orders.loading ? <Notice>در حال دریافت سفارش‌ها…</Notice> : !orders.data.length && !orders.error ? <Notice>سفارش بازی وجود ندارد.</Notice> : <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-      {orders.data.map(o => { const next = nextStatus[o.status]; return <article key={o._id} className="rounded-xl border p-4 space-y-2">
-        <div className="flex justify-between gap-2"><strong>میز {o.tableNumber}</strong><span className="rounded-lg bg-stone-100 px-2 py-1 text-sm">{orderLabels[o.status]}</span></div>
-        <p className="text-xs text-stone-500">{new Date(o.createdAt).toLocaleString('fa-IR')} · {o._id.slice(-6)}</p>
-        {o.items.map((i, index) => <p key={`${i.productId}-${index}`} className="flex justify-between gap-2 text-sm"><span className="min-w-0 break-words">{i.productName} × {i.quantity}</span><span className="shrink-0">{price(i.subtotal)}</span></p>)}
-        {o.notes && <p className="text-sm break-words">توضیحات: {o.notes}</p>}
-        <strong className="block border-t pt-2">{price(o.totalAmount)}</strong>
-        {next && <button className={buttonClass} disabled={busy} onClick={() => void advance(o._id, next)}>تغییر به {orderLabels[next]}</button>}
-      </article>; })}
-    </div>}
-  </Panel>;
+
+  const visible = filter === 'all' ? orders.data : orders.data.filter(order => order.status === filter);
+  return (
+    <section aria-labelledby="orders-title" className="space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="orders-title" className="text-2xl font-extrabold">وضعیت سفارش‌ها</h2>
+          <p className="mt-1 text-sm text-stone-600">سفارش‌های باز هر ۱۰ ثانیه به‌روز می‌شوند</p>
+        </div>
+        {filter !== 'closed' && <button className={dashboardAction} onClick={() => void orders.reload()}>به‌روزرسانی</button>}
+      </header>
+      <dl className="grid grid-cols-3 gap-2">
+        {activeStatuses.map(status => (
+          <Metric key={status} label={orderLabels[status]}>{orders.loading || (orders.error && !orders.data.length) ? '—' : number(orders.data.filter(order => order.status === status).length)}</Metric>
+        ))}
+      </dl>
+      <div className="flex flex-wrap gap-2" aria-label="فیلتر وضعیت سفارش">
+        {(['all', ...activeStatuses, 'closed'] as const).map(status => (
+          <button key={status} type="button" aria-pressed={status === filter}
+            className={status === filter ? dashboardPrimary : dashboardAction} onClick={() => setFilter(status)}>
+            {status === 'all' ? 'همهٔ سفارش‌های باز' : status === 'closed' ? 'بایگانی' : orderLabels[status]}
+          </button>
+        ))}
+      </div>
+      <ErrorBanner message={error || orders.error} />
+      {filter === 'closed' ? <OrderHistory />
+        : orders.loading ? <Notice>در حال دریافت سفارش‌ها…</Notice>
+        : visible.length > 0 ? <OrderList orders={visible} advance={(id, status) => void advance(id, status)} busyId={busyId} />
+        : !orders.error && <Notice>{filter === 'all' ? 'سفارش بازی وجود ندارد.' : 'سفارشی در این وضعیت وجود ندارد.'}</Notice>}
+    </section>
+  );
 }

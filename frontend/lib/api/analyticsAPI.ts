@@ -1,0 +1,23 @@
+import api from '../api';
+import type { OrderStatus } from '@/types';
+
+export type ReportDays = 7 | 30;
+export interface AnalyticsReport {
+  days: ReportDays;
+  timezone: string;
+  asOf: string;
+  orderCount: number;
+  totalAmount: number;
+  averageAmount: number;
+  statuses: Record<OrderStatus, number>;
+  daily: { date: string; count: number; total: number }[];
+  products: { id: string; name: string; quantity: number; total: number }[];
+  aiAvailable: boolean;
+}
+
+export const analyticsAPI = {
+  report: async (days: ReportDays) =>
+    (await api.get<AnalyticsReport>('/analytics', { params: { days } })).data,
+  insight: async (days: ReportDays) =>
+    (await api.post<{ insight: string; asOf: string }>('/analytics/insight', null, { params: { days } })).data,
+};
