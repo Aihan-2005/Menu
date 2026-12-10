@@ -7,6 +7,7 @@ import { restaurantsAPI } from '@/lib/api/restaurantsAPI';
 import type { ManagedRestaurant, User } from '@/types';
 import { ErrorBanner, Notice } from '@/components/phase1/ui';
 import AnalyticsPanel from '@/components/dashboard/AnalyticsPanel';
+import ReservationsPanel from '@/components/dashboard/ReservationsPanel';
 import OrdersPanel from '@/components/dashboard/OrdersPanel';
 import TablesPanel from '@/components/dashboard/TablesPanel';
 import ProductsPanel from '@/components/dashboard/ProductsPanel';
@@ -15,7 +16,8 @@ import ThemePanel from '@/components/dashboard/ThemePanel';
 import { dashboardAction, dashboardPrimary } from '@/components/dashboard/dashboardUI';
 
 const tabs = [
-  { id: 'orders', label: 'سفارش‌ها', operational: true },
+  { id: 'orders', label: 'سفارش‌ها', operational: false },
+  { id: 'reservations', label: 'رزرو میز', operational: true },
   { id: 'tables', label: 'میزها', operational: true },
   { id: 'analytics', label: 'تحلیل‌ها', operational: false },
   { id: 'products', label: 'محصولات', operational: false },
@@ -27,7 +29,7 @@ const roleLabels = { owner: 'مالک', manager: 'مدیر', waiter: 'گارسو
 
 function TenantDashboard({ user, logout, loggingOut }: { user: User; logout: () => void; loggingOut: boolean }) {
   const restaurant = useResource<ManagedRestaurant | null>(restaurantsAPI.me, null);
-  const [tab, setTab] = useState<Tab>('orders');
+  const [tab, setTab] = useState<Tab>(user.role === 'waiter' ? 'reservations' : 'orders');
   const [openedAnalytics, setOpenedAnalytics] = useState(false);
   const canEdit = user.role === 'owner' || user.role === 'manager';
   const restaurantData = restaurant.data;
@@ -60,8 +62,9 @@ function TenantDashboard({ user, logout, loggingOut }: { user: User; logout: () 
         ))}
       </nav>
       {/* Retain operational drafts and temporary QR links across tabs. */}
-      <div hidden={tab !== 'orders'}><OrdersPanel /></div>
-      <div hidden={tab !== 'tables'}><TablesPanel slug={restaurantData.slug} canEdit={canEdit} /></div>
+      {canEdit && <div hidden={tab !== 'orders'}><OrdersPanel /></div>}
+      <div hidden={tab !== 'reservations'}><ReservationsPanel slug={restaurantData.slug} canManageOrders={canEdit} active={tab === 'reservations'} /></div>
+      <div hidden={tab !== 'tables'}><TablesPanel slug={restaurantData.slug} canEdit={canEdit} active={tab === 'tables'} /></div>
       {canEdit && <>
         {openedAnalytics && <div hidden={tab !== 'analytics'}><AnalyticsPanel /></div>}
         <div hidden={tab !== 'products'}><ProductsPanel /></div>

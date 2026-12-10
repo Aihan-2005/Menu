@@ -9,5 +9,7 @@ export const tablesAPI = {
         qrCode: string;
         expiresAt: string;
     }>(`/tables/${id}/session`)).data,
-    closeSession: async (id: string) => { await api.delete(`/tables/${id}/session`); },
+    closeSession: async (id: string, expected: { reservationId?: string; expiresAt?: string }) => {
+      await api.delete(`/tables/${id}/session`, { params: expected });
+    },
 };

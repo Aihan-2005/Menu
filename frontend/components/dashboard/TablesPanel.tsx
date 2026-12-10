@@ -12,7 +12,7 @@ import { Badge, dashboardAction, dashboardPrimary, localDate, Metric, number, ta
 const states = ['ready', 'open', 'disabled'] as const;
 type TableFilter = 'all' | typeof states[number];
 
-export default function TablesPanel({ slug, canEdit }: { slug: string; canEdit: boolean }) {
+export default function TablesPanel({ slug, canEdit, active }: { slug: string; canEdit: boolean; active: boolean }) {
   const tables = useResource(tablesAPI.getAll, [], 15000);
   const [tableNumber, setTableNumber] = useState('1');
   const [capacity, setCapacity] = useState('4');
@@ -23,13 +23,15 @@ export default function TablesPanel({ slug, canEdit }: { slug: string; canEdit: 
   const [filter, setFilter] = useState<TableFilter>('all');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [now, setNow] = useState(Date.now);
   const lock = useRef(false);
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) void tables.reload();
+    wasActive.current = active;
+  }, [active, tables.reload]);
 
   useEffect(() => {
     setOrigin(window.location.origin);
-    const timer = window.setInterval(() => setNow(Date.now()), 5000);
-    return () => clearInterval(timer);
   }, []);
 
   function clearLink(id: string) {
@@ -89,11 +91,12 @@ export default function TablesPanel({ slug, canEdit }: { slug: string; canEdit: 
   }
 
   function close(table: Table) {
-    if (!confirm('نشست میز بسته شود؟ لینک موقت دیگر معتبر نخواهد بود.')) return;
+    if (!confirm('مهمان‌ها رفته‌اند و میز خالی است؟')) return;
     void action(async () => {
-      await tablesAPI.closeSession(table._id);
+      await tablesAPI.closeSession(table._id, table.reservationId
+        ? { reservationId: table.reservationId } : { expiresAt: table.sessionExpiresAt ?? undefined });
       clearLink(table._id);
-      replaceTable({ ...table, sessionExpiresAt: null });
+      replaceTable({ ...table, sessionExpiresAt: null, reservationId: null });
     });
   }
 
@@ -105,7 +108,7 @@ export default function TablesPanel({ slug, canEdit }: { slug: string; canEdit: 
     });
   }
 
-  const rows = tables.data.map(table => ({ table, status: tableStatus(table, now) }));
+  const rows = tables.data.map(table => ({ table, status: tableStatus(table) }));
   const shown = rows.filter(row => filter === 'all' || row.status === filter);
 
   return (
@@ -146,7 +149,7 @@ export default function TablesPanel({ slug, canEdit }: { slug: string; canEdit: 
         : <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
           {shown.map(({ table, status }) => {
             const link = links[table._id];
-            const validLink = status === 'open' && link && Date.parse(link.expiresAt) === Date.parse(table.sessionExpiresAt!);
+            const validLink = status === 'open' && link && Date.parse(link.expiresAt) > Date.now() && Date.parse(link.expiresAt) === Date.parse(table.sessionExpiresAt!);
             const fixed = `${origin}/menu/${encodeURIComponent(slug)}?table=${encodeURIComponent(table.qrCode)}`;
             return (
               <article key={table._id} className="min-w-0 space-y-3 rounded-2xl border border-[#dedfd7] bg-[#fffefa] p-4">
@@ -157,11 +160,11 @@ export default function TablesPanel({ slug, canEdit }: { slug: string; canEdit: 
                   </div>
                   <Badge className={tableStatuses[status].tone}>{tableStatuses[status].label}</Badge>
                 </header>
-                {status === 'open' && <p className="text-sm text-stone-700">اعتبار تا {localDate.format(new Date(table.sessionExpiresAt!))}</p>}
+                {status === 'open' && table.sessionExpiresAt && <p className="text-sm text-stone-700">اعتبار تا {localDate.format(new Date(table.sessionExpiresAt!))}</p>}
                 <div className="flex flex-wrap gap-2">
-                  {status === 'open' ? <button className={dashboardAction} disabled={busy} onClick={() => close(table)}>پایان نشست</button>
-                    : <button className={dashboardPrimary} disabled={busy || status === 'disabled'} onClick={() => open(table)}>شروع نشست</button>}
-                  <button className={dashboardAction} aria-expanded={qr === table._id} onClick={() => setQR(qr === table._id ? null : table._id)}>QR ثابت</button>
+                  {status === 'open' ? <button className={dashboardAction} disabled={busy} onClick={() => close(table)}>میز خالی شد</button>
+                    : canEdit && <button className={dashboardPrimary} disabled={busy || status === 'disabled'} onClick={() => open(table)}>شروع نشست</button>}
+                  {canEdit && <button className={dashboardAction} aria-expanded={qr === table._id} onClick={() => setQR(qr === table._id ? null : table._id)}>QR ثابت</button>}
                   {canEdit && <>
                     <button className={dashboardAction} disabled={busy} onClick={() => { setEditing(table._id); setTableNumber(String(table.tableNumber)); setCapacity(String(table.capacity)); }}>ویرایش</button>
                     <button className={dashboardAction} disabled={busy} onClick={() => toggle(table)}>{table.isActive ? 'غیرفعال کردن' : 'فعال کردن'}</button>
@@ -177,7 +180,7 @@ export default function TablesPanel({ slug, canEdit }: { slug: string; canEdit: 
                   </Field>
                   <div className="inline-block rounded-xl bg-white"><QRCodeSVG value={link.url} size={144} level="M" includeMargin /></div>
                 </div>}
-                {status === 'open' && !validLink && <Notice>لینک موقت در دستگاهی که نشست را شروع کرده قابل مشاهده است.</Notice>}
+                {canEdit && status === 'open' && !validLink && <Notice>لینک موقت فقط در صفحه‌ای که نشست را شروع کرده نگه‌داری می‌شود.</Notice>}
               </article>
             );
           })}

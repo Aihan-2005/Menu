@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import Order, { orderStatuses, OrderStatus } from '../models/Order';
-import { authenticate, requireTenant, tenantId } from '../middleware/auth';
+import { authenticate, requireTenant, requireAdmin, tenantId } from '../middleware/auth';
 import { objectId, wrap, HttpError } from '../services/http';
 const router = Router();
-router.use(authenticate, requireTenant);
+router.use(authenticate, requireTenant, requireAdmin);
 router.get('/', wrap(async (req, res) => {
-    const { status } = z.object({ status: z.enum(orderStatuses).optional() }).parse(req.query);
-    res.json(await Order.find({ restaurantId: tenantId(req), status: status ?? { $ne: 'closed' } }).sort({ createdAt: -1 }).limit(200));
+    const { status, reservationId } = z.object({ status: z.enum(orderStatuses).optional(), reservationId: objectId.optional() }).strict().parse(req.query);
+    const filter = status ? { status } : reservationId ? {} : { status: { $ne: 'closed' } };
+    res.json(await Order.find({ restaurantId: tenantId(req), ...filter, ...(reservationId ? { reservationId } : {}) }).sort({ createdAt: -1 }).limit(200));
 }));
 router.get('/:id', wrap(async (req, res) => { const order = await Order.findOne({ _id: objectId.parse(req.params.id), restaurantId: tenantId(req) }); if (!order)
     throw new HttpError(404, 'Order not found'); res.json(order); }));

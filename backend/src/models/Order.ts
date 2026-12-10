@@ -11,6 +11,7 @@ const itemSchema = new Schema({
 const schema = new Schema({
     restaurantId: { type: Schema.Types.ObjectId, ref: 'Restaurant', required: true, immutable: true },
     tableId: { type: Schema.Types.ObjectId, ref: 'Table', required: true, immutable: true },
+    reservationId: { type: Schema.Types.ObjectId, ref: 'Reservation', immutable: true },
     tableNumber: { type: Number, required: true },
     sessionHash: { type: String, required: true, select: false, immutable: true },
     requestKey: { type: String, required: true, select: false, immutable: true },
@@ -20,6 +21,7 @@ const schema = new Schema({
     status: { type: String, enum: orderStatuses, default: 'pending' },
     notes: { type: String, maxlength: 500, default: '' },
 }, { timestamps: true });
+schema.index({ restaurantId: 1, reservationId: 1, createdAt: -1 });
 schema.index({ restaurantId: 1, createdAt: -1 });
 schema.index({ restaurantId: 1, status: 1, createdAt: -1 });
 schema.index({ restaurantId: 1, tableId: 1, sessionHash: 1, requestKey: 1 }, { unique: true });

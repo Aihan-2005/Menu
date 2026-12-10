@@ -1,6 +1,8 @@
 import api from '../api';
 import type { OrderStatus } from '@/types';
 
+export type AnalyticsMessage = { role: 'user' | 'assistant'; text: string };
+
 export type ReportDays = 7 | 30;
 export interface AnalyticsReport {
   days: ReportDays;
@@ -18,6 +20,6 @@ export interface AnalyticsReport {
 export const analyticsAPI = {
   report: async (days: ReportDays) =>
     (await api.get<AnalyticsReport>('/analytics', { params: { days } })).data,
-  insight: async (days: ReportDays) =>
-    (await api.post<{ insight: string; asOf: string }>('/analytics/insight', null, { params: { days } })).data,
+  insight: async (days: ReportDays, question?: string, history: AnalyticsMessage[] = []) =>
+    (await api.post<{ insight: string; asOf: string }>('/analytics/insight', { question, history }, { params: { days } })).data,
 };

@@ -28,7 +28,7 @@ function OrderList({ orders, busyId, advance }: {
                 <h3 className="text-lg font-extrabold">میز {number(order.tableNumber)}</h3>
                 <p className="mt-1 text-xs text-stone-600">{localDate.format(new Date(order.createdAt))} · <bdi>{order._id.slice(-6)}</bdi></p>
               </div>
-              <OrderBadge status={order.status} />
+              <div className="flex flex-wrap items-center gap-2">{order.reservationId && <span className="rounded-full bg-violet-100 px-2 py-1 text-xs text-violet-900">رزرو <bdi>{order.reservationId.slice(-6)}</bdi></span>}<OrderBadge status={order.status} /></div>
             </header>
             <ul className="flex-1 divide-y divide-stone-100 border-y border-stone-100">
               {order.items.map((item, index) => (

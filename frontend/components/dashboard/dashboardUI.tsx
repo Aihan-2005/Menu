@@ -34,11 +34,11 @@ export function Metric({ label, children }: { label: string; children: ReactNode
 
 export const tableStatuses = {
   ready: { label: 'آمادهٔ شروع', tone: 'bg-stone-200 text-stone-800' },
-  open: { label: 'نشست باز', tone: 'bg-emerald-100 text-emerald-950' },
+  open: { label: 'در حال استفاده', tone: 'bg-emerald-100 text-emerald-950' },
   disabled: { label: 'غیرفعال', tone: 'bg-rose-100 text-rose-950' },
 } as const;
 
-export function tableStatus(table: Table, now: number): keyof typeof tableStatuses {
+export function tableStatus(table: Table): keyof typeof tableStatuses {
   if (!table.isActive) return 'disabled';
-  return table.sessionExpiresAt && Date.parse(table.sessionExpiresAt) > now ? 'open' : 'ready';
+  return table.reservationId || table.sessionExpiresAt ? 'open' : 'ready';
 }

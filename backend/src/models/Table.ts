@@ -5,6 +5,7 @@ const schema = new Schema({
     qrCode: { type: String, required: true, unique: true, immutable: true },
     isActive: { type: Boolean, default: true },
     capacity: { type: Number, required: true, min: 1, max: 20 },
+    reservationId: { type: Schema.Types.ObjectId, ref: 'Reservation', default: null },
     sessionHash: { type: String, select: false, default: null },
     sessionExpiresAt: { type: Date, default: null },
     sessionRevision: { type: Number, default: 0, select: false },

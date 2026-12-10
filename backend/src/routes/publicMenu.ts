@@ -14,8 +14,20 @@ async function restaurant(req: Request) { const r = await Restaurant.findOne({ s
     throw new HttpError(404, 'Menu not found'); return r; }
 router.get('/:slug', wrap(async (req, res) => {
     const r = await restaurant(req);
-    const products = await Product.find({ restaurantId: r._id, isArchived: false, isAvailable: true }).select('name description category price imageUrl isAvailable').sort({ category: 1, name: 1 }).limit(1000);
-    res.set('Cache-Control', 'no-store').json({ restaurant: { name: r.name, slug: r.slug, type: r.type, theme: r.theme }, products });
+    const products = await Product.find({ restaurantId: r._id, isArchived: false, isAvailable: true }).select('name description category price imageUrl hasUploadedImage isAvailable').sort({ category: 1, name: 1 }).limit(1000);
+    res.set('Cache-Control', 'no-store').json({ restaurant: { name: r.name, slug: r.slug, type: r.type, theme: r.theme }, products: products.map(product => {
+        const { hasUploadedImage, ...result } = product.toObject();
+        if (hasUploadedImage) result.imageUrl = `/api/public/${r.slug}/images/${product.id}`;
+        return result;
+    }) });
+}));
+router.get('/:slug/images/:id', wrap(async (req, res) => {
+    const r = await restaurant(req);
+    const product = await Product.findOne({
+        _id: objectId.parse(req.params.id), restaurantId: r._id, isArchived: false, isAvailable: true, hasUploadedImage: true,
+    }).select('+uploadedImage');
+    if (!product?.uploadedImage) throw new HttpError(404, 'Product not found');
+    res.set('Cache-Control', 'no-cache').type('jpeg').send(Buffer.from(product.uploadedImage));
 }));
 async function tableSession(req: Request) {
     const r = await restaurant(req);
@@ -57,7 +69,7 @@ router.post('/:slug/tables/:code/orders', rateLimit({ windowMs: 60 * 1000, limit
             const products = await Product.find({ restaurantId: r._id, _id: { $in: body.items.map(i => i.productId) }, isArchived: false, isAvailable: true }).session(session);
             const items = body.items.map(i => { const p = products.find(p => p.id === i.productId.toLowerCase()); if (!p)
                 throw new HttpError(400, 'Product unavailable'); return { productId: p._id, productName: p.name, quantity: i.quantity, price: p.price, subtotal: p.price * i.quantity }; });
-            const [created] = await Order.create([{ ...key, requestHash, tableNumber: current.tableNumber, items, totalAmount: items.reduce((sum, i) => sum + i.subtotal, 0), notes: body.notes }], { session });
+            const [created] = await Order.create([{ ...key, requestHash, reservationId: current.reservationId ?? undefined, tableNumber: current.tableNumber, items, totalAmount: items.reduce((sum, i) => sum + i.subtotal, 0), notes: body.notes }], { session });
             return created;
         });
         send(order, 201);

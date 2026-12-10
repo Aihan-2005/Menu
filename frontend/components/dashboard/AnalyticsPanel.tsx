@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
-import { analyticsAPI, type AnalyticsReport, type ReportDays } from '@/lib/api/analyticsAPI';
+import { useCallback, useRef, useState, type FormEvent } from 'react';
+import { analyticsAPI, type AnalyticsReport, type AnalyticsMessage, type ReportDays } from '@/lib/api/analyticsAPI';
 import { messageOf } from '@/lib/api';
 import { useResource } from '@/hooks/useResource';
-import { ErrorBanner, Notice, price } from '@/components/phase1/ui';
+import { ErrorBanner, Notice, price, inputClass } from '@/components/phase1/ui';
 import { dashboardAction, dashboardPrimary, localDate, Metric, number, OrderBadge, shortDate } from './dashboardUI';
 
 const dateLabel = (date: string) => shortDate.format(new Date(`${date}T12:00:00Z`));
@@ -45,25 +45,40 @@ export default function AnalyticsPanel() {
   const load = useCallback(() => analyticsAPI.report(days), [days]);
   const report = useResource<AnalyticsReport | null>(load, null);
   const [insight, setInsight] = useState<{ insight: string; asOf: string } | null>(null);
+  const [messages, setMessages] = useState<AnalyticsMessage[]>([]);
+  const [question, setQuestion] = useState('');
   const [insightError, setInsightError] = useState('');
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
 
-  async function generate() {
+  async function generate(prompt?: string) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
     setInsightError('');
-    setInsight(null);
-    try { setInsight(await analyticsAPI.insight(days)); }
+    try {
+      const result = await analyticsAPI.insight(days, prompt, prompt ? messages.slice(-6) : []);
+      if (prompt) {
+        setMessages(old => [...old, { role: 'user', text: prompt }, { role: 'assistant', text: result.insight.slice(0, 3000) }]);
+        setQuestion('');
+      } else setInsight(result);
+    }
     catch (error) { setInsightError(messageOf(error)); }
     finally { lock.current = false; setBusy(false); }
   }
 
   function selectDays(value: ReportDays) {
+    if (value === days) return;
     setDays(value);
+    setMessages([]);
+    setQuestion('');
     setInsight(null);
     setInsightError('');
+  }
+
+  function ask(event: FormEvent) {
+    event.preventDefault();
+    if (question.trim()) void generate(question.trim());
   }
 
   const data = report.data?.days === days ? report.data : null;
@@ -130,6 +145,18 @@ export default function AnalyticsPanel() {
           </div>
           {!data.aiAvailable && <p className="text-sm text-stone-700">برای تولید تحلیل AI، سرویس هوش مصنوعی باید روی سرور فعال شود.</p>}
           <ErrorBanner message={insightError} />
+          <div className="space-y-3 rounded-xl border border-[#cbded2] bg-white p-3 sm:p-4">
+            <h4 className="font-extrabold text-[#16473a]">چت دربارهٔ گزارش</h4>
+            <div role="log" aria-label="گفت‌وگوی تحلیل" className="max-h-72 space-y-2 overflow-y-auto">
+              {messages.map((message, index) => <p key={index} className={`w-fit max-w-[95%] whitespace-pre-wrap break-words rounded-xl p-3 text-sm leading-7 ${message.role === 'user' ? 'mr-auto bg-[#16473a] text-white' : 'bg-stone-100 text-stone-800'}`}>{message.text}</p>)}
+            </div>
+            <form onSubmit={ask} className="flex flex-wrap gap-2">
+              <input aria-label="پرسش دربارهٔ گزارش" placeholder="مثلاً کدام محصول بیشترین سفارش را داشت؟"
+                className={`${inputClass} min-w-0 flex-1 basis-44`} maxLength={500} value={question}
+                disabled={!data.aiAvailable || !data.orderCount || busy} onChange={event => setQuestion(event.target.value)} />
+              <button className={dashboardPrimary} disabled={!data.aiAvailable || !data.orderCount || busy || !question.trim()}>ارسال پرسش</button>
+            </form>
+          </div>
           {insight && <div className="rounded-xl bg-white p-4">
             <p role="status" className="whitespace-pre-wrap break-words text-sm leading-7">{insight.insight}</p>
             <p className="mt-2 text-xs text-stone-500">بر اساس داده‌های {localDate.format(new Date(insight.asOf))}</p>

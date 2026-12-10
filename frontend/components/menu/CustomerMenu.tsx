@@ -91,12 +91,14 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
   products: products.filter(product => product.category === category &&
     `${product.name} ${product.description}`.toLowerCase().includes(query)),
  })).filter(section => section.products.length > 0);
+ const background = safeBrandColor(restaurant?.theme.backgroundColor ?? '#f6f3eb');
+ const accent = safeBrandColor(restaurant?.theme.accentColor ?? '#24483a');
  const classic = restaurant?.theme?.template === 'restaurant-classic';
  const title = selectedCategory ? categories[selectedCategory] : 'همهٔ منو';
  const visibleCount = sections.reduce((sum, section) => sum + section.products.length, 0);
 
  return (
-  <main dir="rtl" className="min-h-screen bg-[#f6f3eb] text-[#211f1a]">
+  <main dir="rtl" className="min-h-screen" style={background}>
    <header
     style={safeBrandColor(restaurant?.theme?.primaryColor)}
     className="relative isolate overflow-hidden bg-[radial-gradient(ellipse_at_bottom_left,_#0003,_transparent_65%)]"
@@ -106,7 +108,8 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
     <div className="relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 sm:px-8 sm:py-12">
      <div className="min-w-0">
       <p className="mb-1 text-sm font-medium">منوی دیجیتال</p>
-      <p className="break-words text-3xl font-extrabold leading-tight sm:text-5xl">{restaurant?.name ?? 'منو'}</p>
+      <p className="break-words text-3xl font-extrabold leading-tight sm:text-5xl">{restaurant?.theme.title || restaurant?.name || 'منو'}</p>
+      {restaurant?.theme.subtitle && <p className="mt-2 max-w-xl break-words text-sm">{restaurant.theme.subtitle}</p>}
      </div>
      {restaurant && (
       <button type="button" onClick={() => setPanel('cart')} className="inline-flex items-center gap-3 rounded-full bg-[#fffdf8] px-4 py-2.5 text-sm font-bold text-stone-900 shadow-sm hover:bg-stone-100">
@@ -123,7 +126,7 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
        const active = selectedCategory === category;
        const href = `${menuPath}${category ? `/${category}` : ''}${tableQuery}`;
        return (
-        <Link key={category ?? 'all'} href={href} scroll={false} aria-current={active ? 'page' : undefined}
+        <Link key={category ?? 'all'} href={href} scroll={false} style={active ? accent : undefined} aria-current={active ? 'page' : undefined}
          className={`grid min-h-11 place-items-center rounded-xl px-2 py-2 text-center text-sm font-bold ring-inset transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#24483a] sm:px-5 ${active ? 'bg-[#24483a] text-white' : 'bg-[#f3efe6] text-[#3c362d] hover:bg-[#e8e1d4]'}`}>
          {category ? categories[category] : 'همهٔ منو'}
         </Link>
@@ -136,22 +139,22 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
    <div className="mx-auto max-w-6xl space-y-5 px-4 pb-28 pt-5 sm:space-y-7 sm:px-8 sm:pt-8">
     <ErrorBanner message={menu.error} />
     {menu.loading ? <Notice>در حال دریافت منو…</Notice> : !restaurant ? (
-     <button className={secondaryClass} onClick={() => void menu.reload()}>تلاش مجدد</button>
+     <button className={`${secondaryClass} bg-white text-stone-900`} onClick={() => void menu.reload()}>تلاش مجدد</button>
     ) : <>
      {sessionMessages[session] && <Notice>{sessionMessages[session]}</Notice>}
      <ErrorBanner message={sessionError} />
-     {token && session !== 'valid' && <button className={secondaryClass} onClick={() => void refreshOrders()}>بررسی مجدد نشست</button>}
+     {token && session !== 'valid' && <button className={`${secondaryClass} bg-white text-stone-900`} onClick={() => void refreshOrders()}>بررسی مجدد نشست</button>}
 
      <div className="grid gap-3 border-b border-[#dfd6c6] pb-4 sm:grid-cols-[1fr_minmax(18rem,24rem)] sm:items-end">
       <div>
        <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">{title}</h1>
-       <p className="mt-1 text-sm text-stone-600">{visibleCount.toLocaleString('fa-IR')} محصول</p>
+       <p className="mt-1 text-sm opacity-80">{visibleCount.toLocaleString('fa-IR')} محصول</p>
       </div>
       <div className="flex min-w-0 items-center gap-2">
        <input type="search" aria-label="جست‌وجوی منو" placeholder={selectedCategory ? `جست‌وجو در ${title}…` : 'جست‌وجوی محصولات…'}
         className={`${inputClass} min-h-12 min-w-0 rounded-xl text-base`} value={search}
         onChange={event => setSearches(previous => ({ ...previous, [searchScope]: event.target.value }))} />
-       <button className={`${secondaryClass} min-h-12 shrink-0 bg-[#fffdf8]`} onClick={() => void menu.reload()}>بروزرسانی</button>
+       <button className={`${secondaryClass} min-h-12 shrink-0 bg-[#fffdf8] text-stone-900`} onClick={() => void menu.reload()}>بروزرسانی</button>
       </div>
      </div>
 
@@ -162,7 +165,7 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
         <div className="mb-3 flex items-center justify-between gap-3">
          <h2 className="text-xl font-extrabold sm:text-2xl">{categories[category]}</h2>
          <Link href={`${menuPath}/${category}${tableQuery}`} scroll={false}
-          className="rounded-lg px-2 py-2 text-sm font-bold text-[#24483a] underline decoration-[#8fa99b] underline-offset-4 hover:bg-white">
+          className="rounded-lg px-2 py-2 text-sm font-bold underline underline-offset-4 hover:opacity-75">
           صفحهٔ {categories[category]}
          </Link>
         </div>
@@ -171,7 +174,7 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
         {items.map(product => (
          <ProductTile key={product._id} product={product} count={cart[product._id] ?? 0}
           canAdd={canEdit && !menu.error && (!!cart[product._id] || cartItems.length < MAX_LINES)}
-          onAdd={() => addProduct(product._id)} classic={classic} standalone={!!selectedCategory} />
+          onAdd={() => addProduct(product._id)} classic={classic} standalone={!!selectedCategory} showImage={restaurant.theme.showImages !== false} accent={accent} />
         ))}
        </div>
       </section>
@@ -180,7 +183,7 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
      {!panel && <ErrorBanner message={error} />}
      {notice && <Notice>{notice}</Notice>}
      {session === 'valid' && orders.length > 0 && (
-      <section className="rounded-3xl border border-[#e4ddd0] bg-white p-5">
+      <section className="rounded-3xl border border-[#e4ddd0] bg-white p-5 text-stone-900">
        <h2 className="mb-3 text-lg font-bold">سفارش‌های این نشست</h2>
        {orders.map(order => (
         <div key={order._id} className="space-y-1 border-t py-2 text-sm">
@@ -200,7 +203,7 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
        مشاهده سفارش‌های شما · {count.toLocaleString('fa-IR')}
       </button>
      ) : <span />}
-     <button type="button" aria-label="باز کردن دستیار منو" aria-haspopup="dialog" onClick={() => setPanel('chat')} className="pointer-events-auto grid size-14 shrink-0 place-items-center rounded-full bg-[#24483a] text-sm font-black tracking-wide text-white shadow-lg ring-4 ring-white hover:bg-[#32614f] sm:size-16">
+     <button type="button" aria-label="باز کردن دستیار منو" aria-haspopup="dialog" style={accent} onClick={() => setPanel('chat')} className="pointer-events-auto grid size-14 shrink-0 place-items-center rounded-full bg-[#24483a] text-sm font-black tracking-wide text-white shadow-lg ring-4 ring-white hover:bg-[#32614f] sm:size-16">
       <span aria-hidden="true" dir="ltr">✦ AI</span>
      </button>
     </div>

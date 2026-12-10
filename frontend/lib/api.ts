@@ -138,6 +138,13 @@ const translations: Record<string, string> = {
   'AI insights unavailable': 'سرویس تحلیل هوش مصنوعی فعال نیست.',
   'AI insights request failed': 'پاسخ هوش مصنوعی دریافت نشد. دوباره تلاش کنید.',
   'No orders to analyze': 'برای تحلیل این بازه هنوز سفارشی ثبت نشده است.',
+  'Invalid reservation time': 'زمان رزرو باید از اکنون تا یک سال آینده باشد.',
+  'Table unavailable or too small': 'این میز فعال نیست یا برای تعداد مهمان کافی نیست.',
+  'Reservation overlaps': 'این میز در بخشی از بازهٔ انتخاب‌شده رزرو شده است.',
+  'Reservation cannot be checked in': 'ثبت حضور از ۳۰ دقیقه قبل از رزرو تا پایان بازه امکان‌پذیر است.',
+  'Reservation cannot be cancelled': 'فقط رزروهای در انتظار حضور را می‌توان لغو کرد.',
+  'Table session changed': 'وضعیت میز تغییر کرده است. فهرست را به‌روزرسانی کنید.',
+  'Table unavailable or reservation is seated': 'میز در دسترس نیست یا مهمان رزرو هنوز سر میز است.',
   'Internal server error': 'خطای سرور؛ دوباره تلاش کنید.',
 };
 export function messageOf(error: unknown): string {

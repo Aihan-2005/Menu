@@ -9,6 +9,11 @@ export interface Restaurant {
     theme: {
         template: 'cafe-minimal' | 'restaurant-classic';
         primaryColor: string;
+        title?: string;
+        subtitle?: string;
+        backgroundColor?: string;
+        accentColor?: string;
+        showImages?: boolean;
     };
 }
 export interface Product {
@@ -18,6 +23,7 @@ export interface Product {
     category: 'drinks' | 'cakes' | 'tea' | 'food' | 'desserts';
     price: number;
     imageUrl?: string;
+    hasUploadedImage?: boolean;
     isAvailable: boolean;
     createdAt?: string;
     updatedAt?: string;
@@ -33,6 +39,7 @@ export type OrderStatus = 'pending' | 'preparing' | 'served' | 'closed';
 export interface Order {
     _id: string;
     tableId: string;
+    reservationId?: string;
     tableNumber: number;
     items: OrderItem[];
     totalAmount: number;
@@ -45,6 +52,7 @@ export interface Table {
     _id: string;
     tableNumber: number;
     qrCode: string;
+    reservationId?: string | null;
     isActive: boolean;
     capacity: number;
     sessionExpiresAt?: string | null;
@@ -79,3 +87,13 @@ export interface CreateStaffInput {
   role: 'manager' | 'waiter';
 }
 export interface OrderDraftItem { productId: string; quantity: number; }
+
+export interface Reservation {
+  _id: string;
+  tableId: string;
+  guestName: string;
+  partySize: number;
+  startsAt: string;
+  endsAt: string;
+  status: 'booked' | 'seated' | 'completed' | 'cancelled';
+}

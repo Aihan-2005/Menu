@@ -6,6 +6,11 @@ const schema = new Schema({
     isActive: { type: Boolean, default: true },
     theme: {
         template: { type: String, enum: ['cafe-minimal', 'restaurant-classic'], default: 'cafe-minimal' },
+        title: { type: String, default: '', maxlength: 100 },
+        subtitle: { type: String, default: '', maxlength: 180 },
+        backgroundColor: { type: String, default: '#f6f3eb' },
+        accentColor: { type: String, default: '#24483a' },
+        showImages: { type: Boolean, default: true },
         primaryColor: { type: String, default: '#79543c' },
     },
 }, { timestamps: true });
