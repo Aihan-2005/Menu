@@ -32,6 +32,6 @@ export function useResource<T>(fetcher: () => Promise<T>, initial: T, interval =
     return () => { mounted.current = false; sequence.current++; if (timer !== null) clearInterval(timer); };
   }, [reload, interval]);
   // Invalidate all in-flight reads before applying a successful mutation.
-  const replace = useCallback((update: (previous: T) => T) => { sequence.current++; setData(update); setLoading(false); }, []);
+  const replace = useCallback((update: (previous: T) => T) => { sequence.current++; setData(update); setError(''); setLoading(false); }, []);
   return { data, loading, error, reload, replace };
 }

@@ -20,9 +20,9 @@ From the repository root:
 npm run install:all
 ```
 
-The backend imports `helmet`, `cookie-parser`, `express-rate-limit` and `zod` without declaring them in its package manifest. Install these in the backend environment before starting the servers. Run `npm run dev` from the root to start both processes. Check `http://localhost:5000/api/health` for database readiness.
+Run `npm run dev` from the root to start both processes. Check `http://localhost:3000/api/health` for database readiness. Use a MongoDB replica set or Atlas for order placement and restaurant creation, which use transactions.
 
-The browser calls relative `/api` URLs. Route those requests to the Express service through a same-origin reverse proxy for a full ordering session. To create a platform administrator, supply `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_USERNAME` and `SUPER_ADMIN_PASSWORD` and run `npm run seed` inside `backend/`.
+The browser calls relative `/api` URLs. Next.js forwards those requests to `http://127.0.0.1:5000` by default. Set `BACKEND_URL` in `frontend/.env.local` if Express uses another origin. Set the backend's `FRONTEND_URL` to the origin users open in their browser. To create a platform administrator, supply `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_USERNAME` and `SUPER_ADMIN_PASSWORD` and run `npm run seed` inside `backend/`.
 
 ## Source and documentation
 
