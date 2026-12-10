@@ -2,6 +2,12 @@ import type { OrderDraftItem, Product } from '@/types';
 export const MAX_LINES = 30;
 export const MAX_QUANTITY = 20;
 export const categories: Record<Product['category'], string> = { drinks: 'نوشیدنی', cakes: 'کیک', tea: 'چای', food: 'غذا', desserts: 'دسر' };
+export const menuCategoryOrder = ['food', 'drinks', 'tea', 'cakes', 'desserts'] as const;
+
+export function isMenuCategory(value: string): value is Product['category'] {
+  return Object.prototype.hasOwnProperty.call(categories, value);
+}
+
 export const orderLabels = { pending: 'جدید', preparing: 'در حال آماده‌سازی', served: 'تحویل شده', closed: 'بسته' } as const;
 export const nextStatus = { pending: 'preparing', preparing: 'served', served: 'closed', closed: null } as const;
 export function changeCart(cart: Record<string, number>, id: string, delta: number): Record<string, number> {

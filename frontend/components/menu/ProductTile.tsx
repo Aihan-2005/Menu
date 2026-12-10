@@ -5,28 +5,30 @@ import { price } from '@/components/phase1/ui';
 import { MAX_QUANTITY } from '@/lib/menuRules';
 import type { Product } from '@/types';
 
-export default function ProductTile({ product, count, canAdd, onAdd, classic }: {
+export default function ProductTile({ product, count, canAdd, onAdd, classic, standalone }: {
   product: Product;
   count: number;
   canAdd: boolean;
   onAdd: () => void;
   classic: boolean;
+  standalone: boolean;
 }) {
   const [broken, setBroken] = useState<string | null>(null);
   const image = product.imageUrl;
+  const Heading = standalone ? 'h2' : 'h3';
   return (
-    <article className={`flex min-w-0 flex-col overflow-hidden rounded-3xl border border-[#e7dfd2] bg-white shadow-sm ${classic ? 'sm:flex-row' : ''}`}>
+    <article className={`flex min-w-0 flex-col overflow-hidden rounded-[1.35rem] border border-[#e3dacb] bg-[#fffdf8] shadow-[0_3px_12px_#3220150a] transition-shadow hover:shadow-md ${classic ? 'sm:flex-row' : ''}`}>
       {image?.startsWith('https://') && broken !== image && (
         <img src={image} alt={product.name} loading="lazy" decoding="async" referrerPolicy="no-referrer"
-          onError={() => setBroken(image)} className={`h-44 w-full shrink-0 object-cover ${classic ? 'sm:h-auto sm:w-36' : ''}`} />
+          onError={() => setBroken(image)} className={`aspect-[16/9] w-full shrink-0 object-cover ${classic ? 'sm:aspect-square sm:w-36' : 'sm:aspect-[4/3]'}`} />
       )}
-      <div className="flex min-w-0 flex-1 flex-col p-5">
-        <h3 className="break-words text-lg font-extrabold">{product.name}</h3>
-        <p className="mb-4 mt-2 flex-1 whitespace-pre-wrap break-words text-sm leading-6 text-stone-600">{product.description}</p>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-4">
-          <strong className="text-sm">{price(product.price)}</strong>
+      <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
+        <Heading className="break-words text-[1.125rem] font-extrabold leading-snug sm:text-xl">{product.name}</Heading>
+        <p className="mb-4 mt-1.5 flex-1 whitespace-pre-wrap break-words text-sm leading-7 text-stone-700">{product.description}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#eee6d9] pt-3">
+          <strong className="text-base tabular-nums">{price(product.price)}</strong>
           <button type="button" aria-label={`افزودن ${product.name}`} disabled={!canAdd || !product.isAvailable || count >= MAX_QUANTITY}
-            onClick={onAdd} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#e8f0e9] px-3 text-sm font-bold text-[#24483a] hover:bg-[#d6e5d8] disabled:opacity-40">
+            onClick={onAdd} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#e3eee6] px-3 text-sm font-bold text-[#24483a] hover:bg-[#d1e4d7] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#24483a] disabled:opacity-40">
             <span aria-hidden="true">+</span> افزودن {count > 0 && <span className="rounded-full bg-white px-2">{count.toLocaleString('fa-IR')}</span>}
           </button>
         </div>

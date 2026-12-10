@@ -1,16 +1,17 @@
 'use client';
+import Link from 'next/link';
+import { useSelectedLayoutSegment } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Order, Product, Restaurant } from '@/types';
 import { publicAPI } from '@/lib/api/publicAPI';
 import { messageOf, statusOf } from '@/lib/api';
 import { useResource } from '@/hooks/useResource';
-import { categories, changeCart, MAX_LINES, newRequestKey, orderLabels, parsePending, safeBrandColor, storage, type PendingOrder } from '@/lib/menuRules';
+import { categories, changeCart, isMenuCategory, menuCategoryOrder, MAX_LINES, newRequestKey, orderLabels, parsePending, safeBrandColor, storage, type PendingOrder } from '@/lib/menuRules';
 import { ErrorBanner, Notice, price, secondaryClass, inputClass } from '@/components/phase1/ui';
 import ProductTile from './ProductTile';
 import MenuCart from './MenuCart';
 import MenuChat from './MenuChat';
 
-const categoryOrder = ['food', 'drinks', 'tea', 'cakes', 'desserts'] as const;
 const sessionMessages = {
   none: 'برای ثبت سفارش، لینک یا QR نشست میز را از گارسون دریافت کنید.',
   checking: 'در حال بررسی نشست میز…',
@@ -19,9 +20,14 @@ const sessionMessages = {
   valid: '',
 };
 export default function CustomerMenu({slug,code,token}:{slug:string;code:string;token:string}){
+ const segment = useSelectedLayoutSegment();
+ const selectedCategory = segment && isMenuCategory(segment) ? segment : null;
  const fetchMenu=useCallback(()=>publicAPI.menu(slug),[slug]);
  const menu=useResource<{restaurant:Restaurant;products:Product[]}|null>(fetchMenu,null,0,false);
- const [cart,setCart]=useState<Record<string,number>>({});const [search,setSearch]=useState('');
+ const [cart,setCart]=useState<Record<string,number>>({});
+ const [searches, setSearches] = useState<Record<string, string>>({});
+ const searchScope = selectedCategory ?? 'all';
+ const search = searches[searchScope] ?? '';
  const [panel,setPanel]=useState<'cart'|'chat'|null>(null);
  const [orders,setOrders]=useState<Order[]>([]);const [session,setSession]=useState<'none'|'checking'|'valid'|'invalid'|'network'>(code&&token?'checking':'none');
  const [sessionError,setSessionError]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState('');
@@ -67,26 +73,40 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
   }catch(e){if(mounted.current){const status=statusOf(e);setError(messageOf(e));if(status===401||status===403||status===404){setSession('invalid');setOrders([]);}if(status===400){storage.remove(pendingKey);setPending(null);void menu.reload();}}}
   finally{inFlight.current=false;if(mounted.current){setBusy(false);void refreshOrders();}}
  }
+ const previousSegment = useRef(segment);
+ useEffect(() => {
+  if (previousSegment.current !== segment) {
+   previousSegment.current = segment;
+   window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+ }, [segment]);
+
+ if (segment && !selectedCategory) return null;
+ const menuPath = `/menu/${encodeURIComponent(slug)}`;
+ const tableQuery = code ? `?table=${encodeURIComponent(code)}` : '';
  const query = search.trim().toLowerCase();
- const sections = categoryOrder.map(category => ({
+ const activeCategories = selectedCategory ? [selectedCategory] : menuCategoryOrder;
+ const sections = activeCategories.map(category => ({
   category,
   products: products.filter(product => product.category === category &&
     `${product.name} ${product.description}`.toLowerCase().includes(query)),
  })).filter(section => section.products.length > 0);
  const classic = restaurant?.theme?.template === 'restaurant-classic';
+ const title = selectedCategory ? categories[selectedCategory] : 'همهٔ منو';
+ const visibleCount = sections.reduce((sum, section) => sum + section.products.length, 0);
 
  return (
-  <main dir="rtl" className="min-h-screen bg-[#f7f4ed] text-[#29251f]">
+  <main dir="rtl" className="min-h-screen bg-[#f6f3eb] text-[#211f1a]">
    <header
     style={safeBrandColor(restaurant?.theme?.primaryColor)}
-    className="relative overflow-hidden bg-[radial-gradient(ellipse_at_bottom_left,_#0003,_transparent_65%)]"
+    className="relative isolate overflow-hidden bg-[radial-gradient(ellipse_at_bottom_left,_#0003,_transparent_65%)]"
    >
     <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-32 size-80 rounded-full border border-current opacity-10 sm:size-[30rem]" />
     <div aria-hidden="true" className="pointer-events-none absolute -left-12 -top-24 size-64 rounded-full border border-current opacity-10 sm:size-[26rem]" />
-    <div className="relative mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-5 px-5 pb-10 pt-12 sm:px-8 sm:pb-16 sm:pt-20">
+    <div className="relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 sm:px-8 sm:py-12">
      <div className="min-w-0">
-      <p className="mb-3 text-sm font-medium">منوی دیجیتال</p>
-      <h1 className="break-words text-4xl font-black leading-tight sm:text-6xl">{restaurant?.name ?? 'منو'}</h1>
+      <p className="mb-1 text-sm font-medium">منوی دیجیتال</p>
+      <p className="break-words text-3xl font-extrabold leading-tight sm:text-5xl">{restaurant?.name ?? 'منو'}</p>
      </div>
      {restaurant && (
       <button type="button" onClick={() => setPanel('cart')} className="inline-flex items-center gap-3 rounded-full bg-[#fffdf8] px-4 py-2.5 text-sm font-bold text-stone-900 shadow-sm hover:bg-stone-100">
@@ -96,19 +116,24 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
     </div>
    </header>
 
-   {sections.length > 0 && (
-    <nav aria-label="دسته‌بندی منو" className="sticky top-0 z-10 border-b border-[#e4ddd0] bg-[#f7f4ed]/95 backdrop-blur">
-     <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-5 py-3 sm:px-8">
-      {sections.map(({ category }) => (
-       <a key={category} href={`#menu-${category}`} className="shrink-0 rounded-full border border-[#ded5c6] bg-white px-4 py-2 text-sm font-bold hover:border-stone-800 hover:bg-stone-900 hover:text-white">
-        {categories[category]}
-       </a>
-      ))}
+   {restaurant && (
+    <nav aria-label="دسته‌بندی منو" className="sticky top-0 z-10 border-b border-[#e7e0d4] bg-[#fffdf8]/95 shadow-sm backdrop-blur">
+     <div className="mx-auto grid max-w-6xl grid-cols-3 gap-1.5 px-4 py-2 sm:flex sm:gap-2 sm:px-8 sm:py-3">
+      {[null, ...menuCategoryOrder].map(category => {
+       const active = selectedCategory === category;
+       const href = `${menuPath}${category ? `/${category}` : ''}${tableQuery}`;
+       return (
+        <Link key={category ?? 'all'} href={href} scroll={false} aria-current={active ? 'page' : undefined}
+         className={`grid min-h-11 place-items-center rounded-xl px-2 py-2 text-center text-sm font-bold ring-inset transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#24483a] sm:px-5 ${active ? 'bg-[#24483a] text-white' : 'bg-[#f3efe6] text-[#3c362d] hover:bg-[#e8e1d4]'}`}>
+         {category ? categories[category] : 'همهٔ منو'}
+        </Link>
+       );
+      })}
      </div>
     </nav>
    )}
 
-   <div className="mx-auto max-w-6xl space-y-6 px-5 pb-28 pt-6 sm:px-8">
+   <div className="mx-auto max-w-6xl space-y-5 px-4 pb-28 pt-5 sm:space-y-7 sm:px-8 sm:pt-8">
     <ErrorBanner message={menu.error} />
     {menu.loading ? <Notice>در حال دریافت منو…</Notice> : !restaurant ? (
      <button className={secondaryClass} onClick={() => void menu.reload()}>تلاش مجدد</button>
@@ -117,23 +142,36 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
      <ErrorBanner message={sessionError} />
      {token && session !== 'valid' && <button className={secondaryClass} onClick={() => void refreshOrders()}>بررسی مجدد نشست</button>}
 
-     <div className="flex items-center gap-2">
-      <input type="search" aria-label="جست‌وجوی منو" placeholder="جست‌وجوی غذا یا نوشیدنی…" className={`${inputClass} min-w-0 rounded-full py-3`} value={search} onChange={event => setSearch(event.target.value)} />
-      <button className={`${secondaryClass} shrink-0 rounded-full`} onClick={() => void menu.reload()}>بروزرسانی</button>
+     <div className="grid gap-3 border-b border-[#dfd6c6] pb-4 sm:grid-cols-[1fr_minmax(18rem,24rem)] sm:items-end">
+      <div>
+       <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">{title}</h1>
+       <p className="mt-1 text-sm text-stone-600">{visibleCount.toLocaleString('fa-IR')} محصول</p>
+      </div>
+      <div className="flex min-w-0 items-center gap-2">
+       <input type="search" aria-label="جست‌وجوی منو" placeholder={selectedCategory ? `جست‌وجو در ${title}…` : 'جست‌وجوی محصولات…'}
+        className={`${inputClass} min-h-12 min-w-0 rounded-xl text-base`} value={search}
+        onChange={event => setSearches(previous => ({ ...previous, [searchScope]: event.target.value }))} />
+       <button className={`${secondaryClass} min-h-12 shrink-0 bg-[#fffdf8]`} onClick={() => void menu.reload()}>بروزرسانی</button>
+      </div>
      </div>
 
-     {!sections.length && <Notice>{products.length ? 'محصولی مطابق جست‌وجو یافت نشد.' : 'در حال حاضر محصولی موجود نیست.'}</Notice>}
+     {!sections.length && <Notice>{query ? 'محصولی مطابق جست‌وجو یافت نشد.' : 'در حال حاضر محصولی در این صفحه موجود نیست.'}</Notice>}
      {sections.map(({ category, products: items }) => (
       <section key={category} id={`menu-${category}`} className="scroll-mt-24">
-       <div className="mb-4 flex items-center gap-4">
-        <h2 className="text-2xl font-black">{categories[category]}</h2>
-        <span aria-hidden="true" className="h-px flex-1 bg-[#ded5c6]" />
-       </div>
-       <div className={`grid grid-cols-1 gap-4 ${classic ? 'lg:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
+       {!selectedCategory && (
+        <div className="mb-3 flex items-center justify-between gap-3">
+         <h2 className="text-xl font-extrabold sm:text-2xl">{categories[category]}</h2>
+         <Link href={`${menuPath}/${category}${tableQuery}`} scroll={false}
+          className="rounded-lg px-2 py-2 text-sm font-bold text-[#24483a] underline decoration-[#8fa99b] underline-offset-4 hover:bg-white">
+          صفحهٔ {categories[category]}
+         </Link>
+        </div>
+       )}
+       <div className={`grid grid-cols-1 gap-3 sm:gap-4 ${classic ? 'lg:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-3'}`}>
         {items.map(product => (
          <ProductTile key={product._id} product={product} count={cart[product._id] ?? 0}
           canAdd={canEdit && !menu.error && (!!cart[product._id] || cartItems.length < MAX_LINES)}
-          onAdd={() => addProduct(product._id)} classic={classic} />
+          onAdd={() => addProduct(product._id)} classic={classic} standalone={!!selectedCategory} />
         ))}
        </div>
       </section>
