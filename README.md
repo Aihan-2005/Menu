@@ -34,7 +34,7 @@ This project is proprietary software. All rights reserved.
 
 ## Restaurant dashboard and AI insights
 
-Owners and managers can open Analytics in the restaurant dashboard to see order counts, registered order totals, daily trends, and popular products over 7 or 30 calendar days in Asia/Tehran. Totals include all order states and do not represent payment collected. Waiters can manage bookings and release occupied tables. Owners and managers can manage the order queue, products, menu appearance and reports.
+Owners and managers can open Analytics in the restaurant dashboard to see order counts, registered order totals, daily trends, and popular products over 7 or 30 calendar days in Asia/Tehran. Totals include all order states and do not represent payment collected. Waiters can view the live order queue, manage bookings and release occupied tables. Order status changes are restricted to owners and managers. Owners and managers can manage the order queue, products, menu appearance and reports.
 
 To enable AI insights, set `OPENAI_API_KEY` in the backend environment. Optionally set `OPENAI_MODEL` (defaults to `gpt-4.1-mini`). When an owner or manager requests an insight, the server sends aggregate order statistics and top product names to OpenAI. For a chat request, it also sends the question and up to six recent messages. The reports and on-screen summaries work without an API key.
 

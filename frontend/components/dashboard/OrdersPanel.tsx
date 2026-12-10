@@ -1,7 +1,7 @@
 'use client';
 
 import { Bell, CookingPot, Check, ClipboardList } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useResource } from '@/hooks/useResource';
 import { ordersAPI } from '@/lib/api/ordersAPI';
 import { messageOf } from '@/lib/api';
@@ -72,15 +72,26 @@ function OrderHistory() {
   );
 }
 
-export default function OrdersPanel() {
-  const orders = useResource(ordersAPI.getAll, [], 10000);
+export default function OrdersPanel({ canManage, active, onOpenCountChange }: {
+  canManage: boolean;
+  active: boolean;
+  onOpenCountChange: (count: number) => void;
+}) {
+  const orders = useResource(ordersAPI.getAll, [], 5000);
+  const wasActive = useRef(active);
+  const openCount = orders.data.length;
+  useEffect(() => { onOpenCountChange(openCount); }, [onOpenCountChange, openCount]);
+  useEffect(() => {
+    if (active && !wasActive.current) void orders.reload();
+    wasActive.current = active;
+  }, [active, orders.reload]);
   const lock = useRef(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'all' | OrderStatus>('all');
 
   async function advance(id: string, status: OrderStatus) {
-    if (lock.current) return;
+    if (!canManage || lock.current) return;
     lock.current = true;
     setBusyId(id);
     setError('');
@@ -102,7 +113,7 @@ export default function OrdersPanel() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="orders-title" className="text-2xl font-black sm:text-3xl">وضعیت سفارش‌ها</h2>
-          <p className="mt-1 text-sm text-stone-600">سفارش‌های باز هر ۱۰ ثانیه به‌روز می‌شوند</p>
+          <p className="mt-1 text-sm text-stone-600">سفارش‌های باز هر ۵ ثانیه به‌روز می‌شوند</p>
         </div>
         {filter !== 'closed' && <button className={dashboardAction} onClick={() => void orders.reload()}>به‌روزرسانی</button>}
       </header>
@@ -123,7 +134,7 @@ export default function OrdersPanel() {
       <ErrorBanner message={error || orders.error} />
       {filter === 'closed' ? <OrderHistory />
         : orders.loading ? <Notice>در حال دریافت سفارش‌ها…</Notice>
-        : visible.length > 0 ? <OrderList orders={visible} advance={(id, status) => void advance(id, status)} busyId={busyId} />
+        : visible.length > 0 ? <OrderList orders={visible} advance={canManage ? (id, status) => void advance(id, status) : undefined} busyId={busyId} />
         : !orders.error && <div role="status" className="grid justify-items-center gap-2 rounded-2xl border border-dashed border-[#d8d7ca] bg-white/70 p-8 text-center">
           <ClipboardList aria-hidden="true" className="size-7 text-[#517462]" />
           <p className="font-bold">{filter === 'all' ? 'سفارش بازی وجود ندارد.' : 'سفارشی در این وضعیت وجود ندارد.'}</p>

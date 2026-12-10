@@ -17,7 +17,7 @@ import ThemePanel from '@/components/dashboard/ThemePanel';
 import { dashboardAction } from '@/components/dashboard/dashboardUI';
 
 const tabs = [
-  { id: 'orders', icon: ClipboardList, label: 'سفارش‌ها', operational: false },
+  { id: 'orders', icon: ClipboardList, label: 'سفارش‌ها', operational: true },
   { id: 'reservations', icon: CalendarDays, label: 'رزرو میز', operational: true },
   { id: 'tables', icon: LayoutGrid, label: 'میزها', operational: true },
   { id: 'analytics', icon: BarChart3, label: 'تحلیل‌ها', operational: false },
@@ -32,6 +32,7 @@ function TenantDashboard({ user, logout, loggingOut }: { user: User; logout: () 
   const restaurant = useResource<ManagedRestaurant | null>(restaurantsAPI.me, null);
   const [tab, setTab] = useState<Tab>(user.role === 'waiter' ? 'reservations' : 'orders');
   const [openedAnalytics, setOpenedAnalytics] = useState(false);
+  const [openOrders, setOpenOrders] = useState(0);
   const canEdit = user.role === 'owner' || user.role === 'manager';
   const restaurantData = restaurant.data;
 
@@ -60,16 +61,20 @@ function TenantDashboard({ user, logout, loggingOut }: { user: User; logout: () 
           </button>
         </header>
         {restaurantData && !restaurant.error && <>
-          <nav aria-label="بخش‌های مدیریت" className={`grid gap-1.5 px-3 pb-3 sm:flex sm:flex-wrap lg:flex-col lg:flex-nowrap lg:px-4 lg:pb-4 ${canEdit ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          <nav aria-label="بخش‌های مدیریت" className={`grid gap-1.5 px-3 pb-3 sm:flex sm:flex-wrap lg:flex-col lg:flex-nowrap lg:px-4 lg:pb-4 ${sections.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
             {sections.map(item => (
               <button key={item.id} type="button" aria-current={tab === item.id ? 'page' : undefined}
                 className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-xs sm:text-sm lg:justify-start font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 lg:w-full lg:gap-3 lg:px-4 ${item.id === tab ? 'bg-[#dce8d7] text-[#182a23]' : 'bg-white/10 text-white hover:bg-white/20 lg:bg-transparent'}`}
                 onClick={() => selectTab(item.id)}>
                 <item.icon aria-hidden="true" className="size-4 shrink-0 lg:size-[18px]" />
                 {item.label}
+                {item.id === 'orders' && openOrders > 0 && <span aria-hidden="true" className="shrink-0 rounded-full bg-amber-100 px-1 text-[0.625rem] font-black text-amber-950 lg:ms-auto lg:px-2 lg:text-xs">
+                  {openOrders > 99 ? '۹۹+' : openOrders.toLocaleString('fa-IR')}
+                </span>}
               </button>
             ))}
           </nav>
+          <p aria-live="polite" className="sr-only">{openOrders > 0 ? `${openOrders.toLocaleString('fa-IR')} سفارش باز` : ''}</p>
           <a className="mx-4 mb-4 mt-auto hidden min-h-11 items-center justify-between gap-2 rounded-xl border border-white/20 px-4 text-sm font-bold text-white hover:bg-white/10 lg:flex"
             href={`/menu/${encodeURIComponent(restaurantData.slug)}`} target="_blank" rel="noreferrer">
             مشاهدهٔ منو <ArrowUpRight aria-hidden="true" className="size-4" />
@@ -88,7 +93,7 @@ function TenantDashboard({ user, logout, loggingOut }: { user: User; logout: () 
               href={`/menu/${encodeURIComponent(restaurantData.slug)}`} target="_blank" rel="noreferrer">مشاهدهٔ منو <ArrowUpRight aria-hidden="true" className="size-4" /></a>
           </div>
           {/* Retain operational drafts and temporary QR links across tabs. */}
-          {canEdit && <div hidden={tab !== 'orders'}><OrdersPanel /></div>}
+          <div hidden={tab !== 'orders'}><OrdersPanel canManage={canEdit} active={tab === 'orders'} onOpenCountChange={setOpenOrders} /></div>
           <div hidden={tab !== 'reservations'}><ReservationsPanel slug={restaurantData.slug} canManageOrders={canEdit} active={tab === 'reservations'} /></div>
           <div hidden={tab !== 'tables'}><TablesPanel slug={restaurantData.slug} canEdit={canEdit} active={tab === 'tables'} /></div>
           {canEdit && <>

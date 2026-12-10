@@ -1,12 +1,14 @@
 'use client';
 
+import type { CSSProperties } from 'react';
+import { ShoppingBag } from 'lucide-react';
 import type { OrderDraftItem, Product } from '@/types';
-import { MAX_QUANTITY } from '@/lib/menuRules';
 import { buttonClass, ErrorBanner, Notice, price } from '@/components/phase1/ui';
 import MenuDialog from './MenuDialog';
+import QuantityControl from './QuantityControl';
 
 export default function MenuCart({
-  items, products, total, pending, busy, canSubmit, canEdit, unavailable, error, sessionMessage, onChange, onClose, onSubmit,
+  items, products, total, pending, busy, canSubmit, canEdit, unavailable, error, sessionMessage, tableNumber, accent, onChange, onClose, onSubmit,
 }: {
   items: OrderDraftItem[];
   products: Product[];
@@ -18,6 +20,8 @@ export default function MenuCart({
   unavailable: boolean;
   error: string;
   sessionMessage: string;
+  tableNumber: number | null;
+  accent: CSSProperties;
   onChange: (id: string, delta: number) => void;
   onClose: () => void;
   onSubmit: () => void;
@@ -25,7 +29,14 @@ export default function MenuCart({
   return (
     <MenuDialog title="سفارش‌های شما" side="right" onClose={onClose}>
       <div className="space-y-3 overflow-y-auto overscroll-contain p-5">
-        {!items.length && <Notice>هنوز محصولی انتخاب نکرده‌اید.</Notice>}
+        {tableNumber !== null && <p className="rounded-xl bg-[#edf4ed] px-3 py-2 text-sm font-bold text-[#204c39]">سفارش برای میز {tableNumber.toLocaleString('fa-IR')}</p>}
+        {!items.length && (
+          <div className="grid justify-items-center gap-3 rounded-2xl border border-dashed border-[#e4d9c9] p-6 text-center">
+            <ShoppingBag aria-hidden="true" className="size-7 text-[#5d6f60]" />
+            <p className="text-sm font-bold">هنوز محصولی انتخاب نکرده‌اید.</p>
+            <button type="button" className="min-h-11 rounded-full px-4 text-sm font-bold" style={accent} onClick={onClose}>بازگشت به منو</button>
+          </div>
+        )}
         {items.map(({ productId, quantity }) => {
           const product = products.find(item => item._id === productId);
           const name = product?.name ?? 'محصول حذف‌شده';
@@ -34,11 +45,8 @@ export default function MenuCart({
               <h3 className="break-words font-bold">{name}</h3>
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm text-stone-700">{product?.isAvailable ? price(product.price * quantity) : 'ناموجود'}</span>
-                <div className="flex items-center gap-2">
-                  <button type="button" className="size-10 rounded-full bg-stone-100 text-lg disabled:opacity-40" aria-label={`کم کردن ${name}`} disabled={!canEdit} onClick={() => onChange(productId, -1)}>−</button>
-                  <span aria-live="polite" className="min-w-5 text-center font-medium">{quantity.toLocaleString('fa-IR')}</span>
-                  <button type="button" className="size-10 rounded-full bg-stone-100 text-lg disabled:opacity-40" aria-label={`افزودن ${name}`} disabled={!canEdit || !product?.isAvailable || quantity >= MAX_QUANTITY} onClick={() => onChange(productId, 1)}>+</button>
-                </div>
+                <QuantityControl name={name} count={quantity} canAdd={canEdit && !!product?.isAvailable}
+                  canRemove={canEdit} onChange={delta => onChange(productId, delta)} accent={accent} />
               </div>
               {canEdit && <button type="button" className="mt-2 text-sm text-red-800 underline" onClick={() => onChange(productId, -quantity)}>حذف</button>}
             </article>
@@ -52,7 +60,7 @@ export default function MenuCart({
       {items.length > 0 && (
         <footer className="shrink-0 space-y-3 border-t border-stone-200 p-5">
           {!pending && <p className="flex justify-between gap-2"><span>جمع برآوردی</span><strong>{price(total)}</strong></p>}
-          <button type="button" className={`${buttonClass} w-full rounded-full`} disabled={!canSubmit} onClick={onSubmit}>
+          <button type="button" className={`${buttonClass} min-h-12 w-full rounded-full`} style={accent} disabled={!canSubmit} onClick={onSubmit}>
             {busy ? 'در حال ارسال…' : pending ? 'پیگیری / ارسال مجدد همان سفارش' : 'تأیید نهایی سفارش'}
           </button>
         </footer>

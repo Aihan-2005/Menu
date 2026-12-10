@@ -43,7 +43,7 @@ async function tableSession(req: Request) {
 }
 router.get('/:slug/tables/:code/orders', wrap(async (req, res) => {
     const { r, table, sessionHash } = await tableSession(req);
-    res.set('Cache-Control', 'no-store').json(await Order.find({ restaurantId: r._id, tableId: table._id, sessionHash }).sort({ createdAt: -1 }).limit(100));
+    res.set({ 'Cache-Control': 'no-store', 'X-Table-Number': String(table.tableNumber) }).json(await Order.find({ restaurantId: r._id, tableId: table._id, sessionHash }).sort({ createdAt: -1 }).limit(100));
 }));
 router.post('/:slug/tables/:code/orders', rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false }), wrap(async (req, res) => {
     const { r, table, sessionHash } = await tableSession(req);

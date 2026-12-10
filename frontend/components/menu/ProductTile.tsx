@@ -1,16 +1,17 @@
 'use client';
 
-import { Plus } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { price } from '@/components/phase1/ui';
-import { MAX_QUANTITY } from '@/lib/menuRules';
 import type { Product } from '@/types';
+import { menuIcons } from './menuIcons';
+import QuantityControl from './QuantityControl';
 
-export default function ProductTile({ product, count, canAdd, onAdd, classic, standalone, showImage, accent }: {
+export default function ProductTile({ product, count, canAdd, canRemove, onChange, classic, standalone, showImage, accent }: {
   product: Product;
   count: number;
   canAdd: boolean;
-  onAdd: () => void;
+  canRemove: boolean;
+  onChange: (delta: number) => void;
   classic: boolean;
   standalone: boolean;
   showImage: boolean;
@@ -18,22 +19,29 @@ export default function ProductTile({ product, count, canAdd, onAdd, classic, st
 }) {
   const [broken, setBroken] = useState<string | null>(null);
   const image = product.imageUrl;
+  const picture = showImage && (image?.startsWith('https://') || image?.startsWith('/api/public/')) && broken !== image ? image : null;
   const Heading = standalone ? 'h2' : 'h3';
+  const Icon = menuIcons[product.category];
+
   return (
-    <article className={`flex min-w-0 flex-col overflow-hidden rounded-[1.5rem] border border-[#e5d9ca] bg-[#fffdf9] text-stone-900 shadow-[0_3px_12px_#3220150a] transition-shadow hover:shadow-md ${classic ? 'sm:flex-row' : ''}`}>
-      {showImage && (image?.startsWith('https://') || image?.startsWith('/api/public/')) && broken !== image && (
-        <img src={image} alt={product.name} loading="lazy" decoding="async" referrerPolicy="no-referrer"
-          onError={() => setBroken(image)} className={`aspect-[16/9] w-full shrink-0 object-cover ${classic ? 'sm:aspect-square sm:w-36' : 'sm:aspect-[4/3]'}`} />
+    <article className={`relative flex min-w-0 flex-col overflow-hidden rounded-[1.25rem] border bg-[#fffdf9] text-stone-900 shadow-[0_3px_12px_#3220150a] transition-colors ${count > 0 ? 'border-[#8da691] ring-1 ring-[#8da691]/45' : 'border-[#e5d9ca]'} ${classic && picture ? 'sm:flex-row-reverse' : ''}`}>
+      {picture && (
+        <img src={picture} alt={product.name} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+          onError={() => setBroken(picture)}
+          className={`aspect-square w-[4.75rem] shrink-0 rounded-xl object-cover max-sm:absolute max-sm:left-3 max-sm:top-3 ${classic ? 'sm:m-3 sm:w-32 sm:self-start' : 'sm:aspect-[16/10] sm:w-full sm:rounded-none'}`} />
       )}
-      <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
-        <Heading className="break-words text-[1.125rem] font-extrabold leading-snug sm:text-xl">{product.name}</Heading>
-        <p className="mb-4 mt-1.5 flex-1 whitespace-pre-wrap break-words text-sm leading-7 text-stone-700">{product.description}</p>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#eee6d9] pt-3">
-          <strong className="text-base font-extrabold tabular-nums text-[#302218] sm:text-lg">{price(product.price)}</strong>
-          <button type="button" aria-label={`افزودن ${product.name}`} disabled={!canAdd || !product.isAvailable || count >= MAX_QUANTITY}
-            onClick={onAdd} style={accent} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#e3eee6] px-3 text-sm font-bold text-[#24483a] hover:bg-[#d1e4d7] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#24483a] disabled:opacity-40">
-            <Plus aria-hidden="true" className="size-4" /> افزودن {count > 0 && <span className="rounded-full bg-white px-2 text-stone-900">{count.toLocaleString('fa-IR')}</span>}
-          </button>
+      <div className="flex min-w-0 flex-1 flex-col p-3.5 sm:p-5">
+        <div className={`flex flex-1 items-start gap-2.5 ${picture ? 'max-sm:min-h-[4.45rem] max-sm:pl-[5.2rem]' : ''}`}>
+          {!picture && showImage && Icon && <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f2eadc] text-[#684a34]"><Icon className="size-4" /></span>}
+          <div className="min-w-0">
+            <Heading className="break-words text-base font-extrabold leading-snug sm:text-xl">{product.name}</Heading>
+            <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-6 text-stone-700 sm:text-sm sm:leading-7">{product.description}</p>
+          </div>
+        </div>
+        <div className="mt-2.5 flex min-h-12 flex-wrap items-center justify-between gap-1.5 border-t border-[#eee6d9] pt-2.5">
+          <strong className="text-sm font-extrabold tabular-nums text-[#302218] sm:text-base">{price(product.price)}</strong>
+          <QuantityControl name={product.name} count={count} canAdd={canAdd && product.isAvailable}
+            canRemove={canRemove} onChange={onChange} accent={accent} />
         </div>
       </div>
     </article>
