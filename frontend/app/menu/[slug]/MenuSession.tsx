@@ -11,6 +11,15 @@ function MenuRoute({slug}:{slug:string}) {
 function SessionMenu({slug,code}:{slug:string;code:string}){
  const [token,setToken]=useState<string|null>(null);
  const previous=useRef('');
+ const [guestToken, setGuestToken] = useState<string | null>(null);
+ useEffect(() => {
+  const key = `guest-session:${slug}`;
+  const stored = storage.get(key) ?? '';
+  const next = validToken.test(stored) ? stored
+   : btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  storage.set(key, next);
+  setGuestToken(next);
+ }, [slug]);
  useEffect(()=>{
   const key=`table-session:${slug}:${code}`;
   const read=()=>{
@@ -24,8 +33,8 @@ function SessionMenu({slug,code}:{slug:string;code:string}){
   };
   read();window.addEventListener('hashchange',read);return()=>window.removeEventListener('hashchange',read);
  },[slug,code]);
- if(token===null)return <p className="p-6" role="status">در حال دریافت منو…</p>;
- return <CustomerMenu key={`${slug}:${code}:${token}`} slug={slug} code={code} token={token}/>;
+ if(token===null || guestToken===null)return <p className="p-6" role="status">در حال دریافت منو…</p>;
+ return <CustomerMenu key={`${slug}:${code}:${token}`} slug={slug} code={code} token={token || guestToken} orderCode={token ? code : ''}/>;
 }
 export default function MenuSession({ slug }: { slug: string }) {
  return <Suspense fallback={<p className="p-6" role="status">در حال دریافت منو…</p>}><MenuRoute slug={slug} /></Suspense>;

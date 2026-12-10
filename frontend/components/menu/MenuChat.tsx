@@ -1,5 +1,6 @@
 'use client';
 
+import { publicAPI } from '@/lib/api/publicAPI';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { categories } from '@/lib/menuRules';
 import { inputClass, price } from '@/components/phase1/ui';
@@ -60,33 +61,53 @@ function formatProduct(product: Product, showDescription: boolean) {
 
 interface Message { text: string; from: 'customer' | 'assistant' }
 
-export default function MenuChat({ open, onClose, products }: {
+export default function MenuChat({ open, onClose, products, slug, aiAvailable }: {
   open: boolean;
   onClose: () => void;
   products: Product[];
+  slug: string;
+  aiAvailable: boolean;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [fallback, setFallback] = useState(false);
+  const lock = useRef(false);
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (open) end.current?.scrollIntoView({ block: 'nearest' });
   }, [open, messages]);
 
-  function send(text: string) {
+  async function send(text: string) {
     const question = text.trim();
-    if (!question) return;
-    setMessages(history => [
-      ...history,
-      { from: 'customer', text: question },
-      { from: 'assistant', text: replyTo(question, products, history.at(-1)?.text ?? '') },
-    ]);
+    if (!question || lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setFallback(false);
     setDraft('');
+    setMessages(history => [...history, { from: 'customer', text: question }]);
+    let answer = replyTo(question, products, messages.at(-1)?.text ?? '');
+    try {
+      if (aiAvailable && !/حساسیت|آلرژی|آلرژن/.test(question)) {
+        const history = messages.slice(-6).map(message => ({
+          role: message.from === 'customer' ? 'user' as const : 'assistant' as const,
+          text: message.text.slice(0, 3000),
+        }));
+        answer = (await publicAPI.chat(slug, question, history)).answer;
+      }
+    } catch {
+      setFallback(true);
+    } finally {
+      setMessages(history => [...history, { from: 'assistant', text: answer }]);
+      setBusy(false);
+      lock.current = false;
+    }
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    send(draft);
+    void send(draft);
   }
 
   if (!open) return null;
@@ -99,16 +120,18 @@ export default function MenuChat({ open, onClose, products }: {
             {message.text}
           </p>
         ))}
+        {busy && <p role="status" className="text-xs text-stone-600">در حال آماده‌کردن پاسخ…</p>}
+        {fallback && <p className="text-xs text-stone-600">این پاسخ از راهنمای خود منو آماده شد.</p>}
         <div ref={end} />
       </div>
       {!messages.length && (
         <div className="flex flex-wrap gap-2 px-5 pb-3">
-          {prompts.map(prompt => <button key={prompt} type="button" onClick={() => send(prompt)} className="rounded-full border border-stone-300 px-3 py-2 text-xs hover:bg-stone-100">{prompt}</button>)}
+          {prompts.map(prompt => <button key={prompt} type="button" onClick={() => void send(prompt)} className="rounded-full border border-stone-300 px-3 py-2 text-xs hover:bg-stone-100">{prompt}</button>)}
         </div>
       )}
       <form onSubmit={submit} className="flex shrink-0 gap-2 border-t border-stone-200 p-4">
         <input aria-label="پیام شما" placeholder="پیام شما…" value={draft} maxLength={300} onChange={event => setDraft(event.target.value)} className={`${inputClass} min-w-0`} />
-        <button disabled={!draft.trim()} className="rounded-xl bg-stone-900 px-4 text-sm text-white disabled:opacity-40">ارسال</button>
+        <button disabled={busy || !draft.trim()} className="rounded-xl bg-stone-900 px-4 text-sm text-white disabled:opacity-40">ارسال</button>
       </form>
     </MenuDialog>
   );

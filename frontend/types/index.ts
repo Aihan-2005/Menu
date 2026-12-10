@@ -6,6 +6,7 @@ export interface Restaurant {
     slug: string;
     type: RestaurantType;
     isActive?: boolean;
+    chatAvailable?: boolean;
     theme: {
         template: 'cafe-minimal' | 'restaurant-classic';
         primaryColor: string;
@@ -38,9 +39,9 @@ export interface OrderItem {
 export type OrderStatus = 'pending' | 'preparing' | 'served' | 'closed';
 export interface Order {
     _id: string;
-    tableId: string;
+    tableId: string | null;
     reservationId?: string;
-    tableNumber: number;
+    tableNumber: number | null;
     items: OrderItem[];
     totalAmount: number;
     status: OrderStatus;

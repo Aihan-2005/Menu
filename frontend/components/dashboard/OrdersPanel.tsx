@@ -27,7 +27,7 @@ function OrderList({ orders, busyId, advance }: {
           <article key={order._id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#dedfd7] bg-white p-4 shadow-sm sm:p-5">
             <header className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h3 className="text-lg font-extrabold">میز {number(order.tableNumber)}</h3>
+                <h3 className="text-lg font-extrabold">{order.tableNumber === null ? 'تحویل از پیشخوان' : `میز ${number(order.tableNumber)}`}</h3>
                 <p className="mt-1 text-xs text-stone-600">{localDate.format(new Date(order.createdAt))} · <bdi>{order._id.slice(-6)}</bdi></p>
               </div>
               <div className="flex flex-wrap items-center gap-2">{order.reservationId && <span className="rounded-full bg-violet-100 px-2 py-1 text-xs text-violet-900">رزرو <bdi>{order.reservationId.slice(-6)}</bdi></span>}<OrderBadge status={order.status} /></div>

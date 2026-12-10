@@ -8,7 +8,7 @@ import MenuDialog from './MenuDialog';
 import QuantityControl from './QuantityControl';
 
 export default function MenuCart({
-  items, products, total, pending, busy, canSubmit, canEdit, unavailable, error, sessionMessage, tableNumber, accent, onChange, onClose, onSubmit,
+  items, products, total, pending, busy, canSubmit, canEdit, unavailable, error, sessionMessage, tableNumber, counter, accent, onChange, onClose, onSubmit,
 }: {
   items: OrderDraftItem[];
   products: Product[];
@@ -21,6 +21,7 @@ export default function MenuCart({
   error: string;
   sessionMessage: string;
   tableNumber: number | null;
+  counter: boolean;
   accent: CSSProperties;
   onChange: (id: string, delta: number) => void;
   onClose: () => void;
@@ -29,6 +30,7 @@ export default function MenuCart({
   return (
     <MenuDialog title="سفارش‌های شما" side="right" onClose={onClose}>
       <div className="space-y-3 overflow-y-auto overscroll-contain p-5">
+        {counter && <p className="rounded-xl bg-[#edf4ed] px-3 py-2 text-sm font-bold text-[#204c39]">تحویل از پیشخوان · شمارهٔ سفارش را بعد از ثبت نشان دهید.</p>}
         {tableNumber !== null && <p className="rounded-xl bg-[#edf4ed] px-3 py-2 text-sm font-bold text-[#204c39]">سفارش برای میز {tableNumber.toLocaleString('fa-IR')}</p>}
         {!items.length && (
           <div className="grid justify-items-center gap-3 rounded-2xl border border-dashed border-[#e4d9c9] p-6 text-center">

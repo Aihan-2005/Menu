@@ -135,6 +135,7 @@ const translations: Record<string, string> = {
   'Invalid or expired table session': 'نشست میز معتبر نیست یا منقضی شده است.',
   'Session closed': 'نشست میز بسته شده است.',
   'Table unavailable or session already open': 'میز غیرفعال است یا نشست باز دارد.',
+  'AI credit or feature unavailable': 'سرویس این بخش غیرفعال است یا اعتبار مجموعه کافی نیست.',
   'AI insights unavailable': 'سرویس تحلیل هوش مصنوعی فعال نیست.',
   'AI insights request failed': 'پاسخ هوش مصنوعی دریافت نشد. دوباره تلاش کنید.',
   'No orders to analyze': 'برای تحلیل این بازه هنوز سفارشی ثبت نشده است.',

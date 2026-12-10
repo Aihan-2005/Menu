@@ -63,6 +63,11 @@ export default function AnalyticsPanel() {
         setMessages(old => [...old, { role: 'user', text: prompt }, { role: 'assistant', text: result.insight.slice(0, 3000) }]);
         setQuestion('');
       } else setInsight(result);
+      report.replace(previous => previous ? {
+        ...previous, aiBalance: result.aiBalance,
+        aiAvailable: previous.aiAvailable && result.aiBalance >= previous.aiCost,
+      } : previous);
+      void report.reload();
     }
     catch (error) { setInsightError(messageOf(error)); }
     finally { lock.current = false; setBusy(false); }
@@ -109,6 +114,11 @@ export default function AnalyticsPanel() {
           <Metric label="تعداد سفارش" icon={<ClipboardList />}>{number(data.orderCount)}</Metric>
           <Metric label="مبلغ سفارش‌های ثبت‌شده" icon={<BadgeDollarSign />}>{price(data.totalAmount)}</Metric>
           <Metric label="میانگین مبلغ سفارش" icon={<Activity />}>{price(data.averageAmount)}</Metric>
+          <Metric label="تعداد اقلام سفارش‌داده‌شده">{number(data.units)}</Metric>
+          <Metric label="مبلغ سفارش‌های بسته‌شده">{price(data.closedAmount)}</Metric>
+          <Metric label="شلوغ‌ترین ساعت تهران">
+            {data.peakHour ? <><bdi>{number(data.peakHour.hour)}:۰۰</bdi> · {number(data.peakHour.count)} سفارش</> : '—'}
+          </Metric>
         </dl>
         <div className="flex flex-wrap gap-2 text-sm" aria-label="تفکیک وضعیت سفارش‌ها">
           {(Object.keys(data.statuses) as (keyof AnalyticsReport['statuses'])[]).map(status => (
@@ -116,6 +126,30 @@ export default function AnalyticsPanel() {
               <OrderBadge status={status} /><strong>{number(data.statuses[status])}</strong>
             </div>
           ))}
+        </div>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <section className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
+            <h3 className="font-extrabold">مقایسه با بازهٔ قبلی</h3>
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+              <div><dt className="text-stone-600">سفارش قبلی</dt><dd className="font-bold">{number(data.previous.count)}</dd></div>
+              <div><dt className="text-stone-600">تغییر تعداد</dt><dd className="font-bold">{data.previous.count > 0
+                ? `${number(Math.round((data.orderCount - data.previous.count) / data.previous.count * 100))}٪` : '—'}</dd></div>
+              <div><dt className="text-stone-600">مبلغ قبلی</dt><dd className="break-words font-bold">{price(data.previous.total)}</dd></div>
+              <div><dt className="text-stone-600">تغییر مبلغ</dt><dd className="font-bold">{data.previous.total > 0
+                ? `${number(Math.round((data.totalAmount - data.previous.total) / data.previous.total * 100))}٪` : '—'}</dd></div>
+            </dl>
+          </section>
+          <section className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
+            <h3 className="font-extrabold">میز در برابر پیشخوان</h3>
+            <dl className="mt-3 space-y-2 text-sm">
+              {(['table', 'counter'] as const).map(channel => (
+                <div key={channel} className="flex flex-wrap justify-between gap-2">
+                  <dt>{channel === 'table' ? 'سفارش میز' : 'تحویل از پیشخوان'}</dt>
+                  <dd className="font-bold">{number(data.channels[channel].count)} سفارش · {price(data.channels[channel].total)}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         </div>
         {data.orderCount === 0 ? <Notice>در این بازه سفارشی ثبت نشده است.</Notice> : (
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -144,7 +178,8 @@ export default function AnalyticsPanel() {
             </div>
             {data.aiAvailable && <button className={dashboardPrimary} disabled={busy || data.orderCount === 0} onClick={() => void generate()}>{busy ? 'در حال تحلیل…' : 'تحلیل با AI'}</button>}
           </div>
-          {!data.aiAvailable && <p className="text-sm text-stone-700">برای تولید تحلیل AI، سرویس هوش مصنوعی باید روی سرور فعال شود.</p>}
+          <p className="text-sm text-stone-700">اعتبار مجموعه · {number(data.aiBalance)} | هر درخواست تحلیل · {number(data.aiCost)} اعتبار</p>
+          {!data.aiAvailable && <p className="text-sm text-stone-700">برای چت تحلیل، فعال‌سازی سرویس و اعتبار کافی از مدیریت مرکزی لازم است.</p>}
           <ErrorBanner message={insightError} />
           <div className="space-y-3 rounded-xl border border-[#cbded2] bg-white p-3 sm:p-4">
             <h4 className="font-extrabold text-[#16473a]">چت دربارهٔ گزارش</h4>

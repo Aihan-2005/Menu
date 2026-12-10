@@ -4,6 +4,11 @@ const schema = new Schema({
     slug: { type: String, required: true, unique: true, immutable: true },
     type: { type: String, enum: ['cafe', 'restaurant', 'fast-food'], required: true },
     isActive: { type: Boolean, default: true },
+    ai: {
+        balance: { type: Number, min: 0, default: 0 },
+        menuEnabled: { type: Boolean, default: false },
+        analyticsEnabled: { type: Boolean, default: false },
+    },
     theme: {
         template: { type: String, enum: ['cafe-minimal', 'restaurant-classic'], default: 'cafe-minimal' },
         title: { type: String, default: '', maxlength: 100 },

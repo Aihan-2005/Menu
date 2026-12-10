@@ -1,13 +1,19 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
+import AICreditEntry from '../models/AICreditEntry';
+import { creditCost, topUp } from '../services/aiCredits';
+import { env } from '../config/env';
 import Restaurant from '../models/Restaurant';
 import User from '../models/User';
 import { authenticate, requireRole } from '../middleware/auth';
 import { email, password, username, slug, objectId, wrap, HttpError } from '../services/http';
 import { hashPassword } from '../services/auth';
 const router = Router();
-router.use(authenticate, requireRole('super_admin'));
+router.use(authenticate, requireRole('super_admin'), (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+});
 router.get('/restaurants', wrap(async (_req, res) => { res.json(await Restaurant.find().sort({ createdAt: -1 }).limit(200)); }));
 router.post('/restaurants', wrap(async (req, res) => {
     const input = z.object({ name: z.string().trim().min(2).max(100), slug, type: z.enum(['cafe', 'restaurant', 'fast-food']), owner: z.object({ username, email, password }).strict() }).strict().parse(req.body);
@@ -27,5 +33,29 @@ router.patch('/restaurants/:id/status', wrap(async (req, res) => {
     if (!restaurant)
         throw new HttpError(404, 'Restaurant not found');
     res.json(restaurant);
+}));
+router.get('/restaurants/:id/ai', wrap(async (req, res) => {
+    const id = objectId.parse(req.params.id);
+    const restaurant = await Restaurant.findById(id).select('ai');
+    if (!restaurant) throw new HttpError(404, 'Restaurant not found');
+    const entries = await AICreditEntry.find({ restaurantId: id }).sort({ createdAt: -1, _id: -1 }).limit(25)
+        .select('kind delta createdAt');
+    res.json({ account: restaurant.ai ?? { balance: 0, menuEnabled: false, analyticsEnabled: false }, entries, costs: creditCost, configured: !!env.OPENAI_API_KEY });
+}));
+router.patch('/restaurants/:id/ai', wrap(async (req, res) => {
+    const id = objectId.parse(req.params.id);
+    const settings = z.object({ menuEnabled: z.boolean(), analyticsEnabled: z.boolean() }).partial().strict()
+        .refine(fields => Object.keys(fields).length > 0).parse(req.body);
+    const restaurant = await Restaurant.findByIdAndUpdate(id, {
+        $set: Object.fromEntries(Object.entries(settings).map(([key, value]) => [`ai.${key}`, value])),
+    }, { new: true });
+    if (!restaurant) throw new HttpError(404, 'Restaurant not found');
+    res.json(restaurant.ai);
+}));
+router.post('/restaurants/:id/ai/topups', wrap(async (req, res) => {
+    const id = objectId.parse(req.params.id);
+    const { amount, requestKey } = z.object({ amount: z.number().int().positive().max(100_000), requestKey: z.string().uuid() }).strict().parse(req.body);
+    const restaurant = await topUp(id, amount, requestKey, req.user!.id);
+    res.json(restaurant.ai);
 }));
 export default router;

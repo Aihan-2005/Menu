@@ -10,9 +10,9 @@ const itemSchema = new Schema({
 }, { _id: false });
 const schema = new Schema({
     restaurantId: { type: Schema.Types.ObjectId, ref: 'Restaurant', required: true, immutable: true },
-    tableId: { type: Schema.Types.ObjectId, ref: 'Table', required: true, immutable: true },
+    tableId: { type: Schema.Types.ObjectId, ref: 'Table', default: null, immutable: true },
     reservationId: { type: Schema.Types.ObjectId, ref: 'Reservation', immutable: true },
-    tableNumber: { type: Number, required: true },
+    tableNumber: { type: Number, default: null },
     sessionHash: { type: String, required: true, select: false, immutable: true },
     requestKey: { type: String, required: true, select: false, immutable: true },
     requestHash: { type: String, required: true, select: false, immutable: true },

@@ -25,7 +25,7 @@ const sessionMessages = {
 };
 const normalizeSearch = (value: string) => value.toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[‌\s]+/g, ' ').trim();
 
-export default function CustomerMenu({slug,code,token}:{slug:string;code:string;token:string}){
+export default function CustomerMenu({ slug, code, token, orderCode }: { slug: string; code: string; token: string; orderCode: string }){
  const segment = useSelectedLayoutSegment();
  const selectedCategory = segment && isMenuCategory(segment) ? segment : null;
  const fetchMenu=useCallback(()=>publicAPI.menu(slug),[slug]);
@@ -36,18 +36,18 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
  const search = searches[searchScope] ?? '';
  const [panel,setPanel]=useState<'cart'|'chat'|'orders'|null>(null);
  const [tableNumber, setTableNumber] = useState<number | null>(null);
- const [orders,setOrders]=useState<Order[]>([]);const [session,setSession]=useState<'none'|'checking'|'valid'|'invalid'|'network'>(code&&token?'checking':'none');
+ const [orders,setOrders]=useState<Order[]>([]);const [session,setSession]=useState<'none'|'checking'|'valid'|'invalid'|'network'>(orderCode ? 'checking' : 'valid');
  const [sessionError,setSessionError]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false),[pending,setPending]=useState<PendingOrder|null>(null),[ready,setReady]=useState(false);
  const inFlight=useRef(false),mounted=useRef(false),polling=useRef<number|null>(null),revision=useRef(0);
- const pendingKey=`smartmenu-pending:${slug}:${code}:${token}`;
+ const pendingKey=`smartmenu-pending:${slug}:${orderCode}:${token}`;
  const refreshOrders=useCallback(async()=>{
-  if(!code||!token||polling.current!==null||inFlight.current)return;
+  if(!token||polling.current!==null||inFlight.current)return;
   const current=++revision.current;polling.current=current;
-  try{const data=await publicAPI.orders(slug,code,token);if(mounted.current&&current===revision.current){setOrders(data.orders);setTableNumber(data.tableNumber);setSession('valid');setSessionError('');}}
+  try{const data=await publicAPI.orders(slug,orderCode,token);if(mounted.current&&current===revision.current){setOrders(data.orders);setTableNumber(data.tableNumber);setSession('valid');setSessionError('');}}
   catch(e){if(mounted.current&&current===revision.current){const status=statusOf(e);setSession(status===401||status===403||status===404?'invalid':'network');setSessionError(messageOf(e));if(status===401||status===403||status===404){setOrders([]);setTableNumber(null);}}}
   finally{if(polling.current===current)polling.current=null;}
- },[slug,code,token]);
+ },[slug,orderCode,token]);
  useEffect(() => {
   mounted.current = true;
   const recovered = token ? parsePending(storage.get(pendingKey)) : null;
@@ -59,7 +59,7 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
   setReady(true);
   void refreshOrders();
   const refreshVisible = () => { if (!document.hidden) void refreshOrders(); };
-  const timer = window.setInterval(refreshVisible, 5000);
+  const timer = window.setInterval(refreshVisible, orderCode ? 5000 : 10000);
   document.addEventListener('visibilitychange', refreshVisible);
   return () => {
    mounted.current = false;
@@ -68,7 +68,7 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
    clearInterval(timer);
    document.removeEventListener('visibilitychange', refreshVisible);
   };
- }, [pendingKey, token, refreshOrders]);
+ }, [pendingKey, token, orderCode, refreshOrders]);
  const products=menu.data?.products??[];
  const restaurant=menu.data?.restaurant;
  const cartItems=Object.entries(cart).map(([productId,quantity])=>({productId,quantity}));
@@ -90,7 +90,7 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
   inFlight.current=true;revision.current++;polling.current=null;setBusy(true);setError('');setNotice('');let draft=pending;
   try{
    if(!draft){draft={key:newRequestKey(),items:cartItems};if(!storage.set(pendingKey,JSON.stringify(draft)))throw new Error('ذخیره امن وضعیت سفارش در مرورگر ممکن نیست. لطفاً از گارسون کمک بگیرید.');setPending(draft);}
-   const order=await publicAPI.create(slug,code,token,draft.key,draft.items);
+   const order=await publicAPI.create(slug,orderCode,token,draft.key,draft.items);
    storage.remove(pendingKey);
    if(mounted.current){setPending(null);setCart({});setPanel('orders');setOrders(old=>[order,...old.filter(o=>o._id!==order._id)]);setNotice('سفارش ثبت شد.');}
   }catch(e){if(mounted.current){const status=statusOf(e);setError(messageOf(e));if(status===401||status===403||status===404){setSession('invalid');setOrders([]);setTableNumber(null);}if(status===400){storage.remove(pendingKey);setPending(null);void menu.reload();}}}
@@ -112,7 +112,7 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
   counts[product.category] = (counts[product.category] ?? 0) + 1;
   return counts;
  }, {});
- const tableLabel = tableNumber === null ? 'نشست معتبر' : `میز ${tableNumber.toLocaleString('fa-IR')}`;
+ const tableLabel = !orderCode ? 'تحویل از پیشخوان' : tableNumber === null ? 'نشست معتبر' : `میز ${tableNumber.toLocaleString('fa-IR')}`;
  const hasOrders = orders.length > 0;
  const activeCategories = selectedCategory ? [selectedCategory] : menuCategoryOrder;
  const sections = activeCategories.map(category => ({
@@ -217,6 +217,7 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
       ) : (
        <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-[#eaded0] bg-[#fffaf0] px-3 py-2 text-xs leading-5 text-[#624a2d] sm:text-sm">
         <CircleHelp aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 flex-1">{sessionMessages[session]}</span>
+        {session === 'invalid' && orderCode && !pending && <Link href={menuPath} className="min-h-9 font-bold underline">منوی سفارش پیشخوان</Link>}
         {token && session !== 'checking' && <button type="button" className="min-h-9 font-bold underline" onClick={() => void refreshOrders()}>بررسی مجدد نشست</button>}
        </div>
       )}
@@ -277,10 +278,10 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
     </div>
    )}
    {panel === 'cart' && <MenuCart items={cartItems} products={products} total={total} busy={busy} pending={!!pending}
-    canEdit={canEdit} canSubmit={canSubmit} unavailable={unavailable} error={error} tableNumber={session === 'valid' ? tableNumber : null} accent={accent}
+    canEdit={canEdit} canSubmit={canSubmit} unavailable={unavailable} error={error} tableNumber={session === 'valid' ? tableNumber : null} counter={!orderCode} accent={accent}
     sessionMessage={sessionMessages[session]} onChange={change} onClose={() => setPanel(null)} onSubmit={() => void submit()} />}
    {panel === 'orders' && <OrderTracking orders={orders} notice={notice} onClose={() => setPanel(null)} onRefresh={() => void refreshOrders()} />}
-   <MenuChat open={panel === 'chat'} onClose={() => setPanel(null)} products={products} />
+   <MenuChat open={panel === 'chat'} onClose={() => setPanel(null)} products={products} slug={slug} aiAvailable={restaurant?.chatAvailable === true} />
   </main>
  );
 }

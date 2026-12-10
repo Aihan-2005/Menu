@@ -39,3 +39,11 @@ Owners and managers can open Analytics in the restaurant dashboard to see order 
 To enable AI insights, set `OPENAI_API_KEY` in the backend environment. Optionally set `OPENAI_MODEL` (defaults to `gpt-4.1-mini`). When an owner or manager requests an insight, the server sends aggregate order statistics and top product names to OpenAI. For a chat request, it also sends the question and up to six recent messages. The reports and on-screen summaries work without an API key.
 
 Owners, managers and waiters can book a table for a time range and mark guests as present. Check-in creates a QR ordering session, and orders from that session are linked to the reservation. Releasing the table ends the session and moves the reservation into history. The booking form and dashboard use Tehran time.
+
+### Counter orders and AI credits
+
+Opening a menu without a table session supports counter pickup. The customer sees an order number after confirmation and uses it at pickup. QR orders with a valid table session continue to appear under their table. Both flows use the same tenant-scoped staff queue. A browser session token limits access to customer order tracking.
+
+Use the platform administrator's `/super-admin` page to open **AI credits** for each restaurant, turn customer chat and analytics on or off independently, and add credits manually. New restaurants start with both features off and a zero balance. A single provider key stays on the server. A customer AI reply costs 1 credit, and a dashboard AI request costs 3 credits. Concurrent requests debit the shared restaurant balance atomically and an unsuccessful provider response returns the reserved credits. The ledger records top-ups, debits and refunds; credits are application usage units and are not a payment integration. Public customer AI has per-IP and per-restaurant rate limits and uses the local menu guide when it is unavailable.
+
+Daily totals, closed-order amounts, item quantities, channel mix and the busiest order hours all come from stored orders. The comparison uses the matching elapsed time in the previous period. These reports do not imply payment collection, costs or profit.
