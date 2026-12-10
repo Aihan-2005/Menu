@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { messageOf, statusOf } from '@/lib/api';
 import { useRouter } from 'next/navigation';
-export function useResource<T>(fetcher: () => Promise<T>, initial: T, interval = 0, protectedResource = true) {
+export function useResource<T>(fetcher: () => Promise<T>, initial: T, interval = 0, protectedResource: boolean | '/super-admin/login' = true) {
   const router = useRouter();
   const [data, setData] = useState(initial);
   const [loading, setLoading] = useState(true);
@@ -19,7 +19,7 @@ export function useResource<T>(fetcher: () => Promise<T>, initial: T, interval =
     } catch (e) {
       if (mounted.current && id === sequence.current) {
         setError(messageOf(e));
-        if (protectedResource && statusOf(e) === 401) router.replace('/admin/login');
+        if (protectedResource && statusOf(e) === 401) router.replace(typeof protectedResource === 'string' ? protectedResource : '/admin/login');
       }
     } finally {
       pending.current--;

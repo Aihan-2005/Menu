@@ -1,6 +1,7 @@
 import mongoose, { type Types } from 'mongoose';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { resolveProviderKey } from './aiProvider';
 import { env } from '../config/env';
 import Restaurant from '../models/Restaurant';
 import AICreditEntry from '../models/AICreditEntry';
@@ -11,7 +12,7 @@ type Channel = keyof typeof creditCost;
 type Account = { balance?: number; menuEnabled?: boolean; analyticsEnabled?: boolean };
 
 export function canUseAI(account: Account | null | undefined, channel: Channel) {
-  return !!env.OPENAI_API_KEY && account?.[`${channel}Enabled`] === true && (account.balance ?? 0) >= creditCost[channel];
+  return account?.[`${channel}Enabled`] === true && (account.balance ?? 0) >= creditCost[channel];
 }
 
 export const chatHistory = z.array(z.object({
@@ -50,7 +51,7 @@ export async function topUp(restaurantId: string, amount: number, key: string, a
 }
 
 export async function aiAnswer(restaurantId: Types.ObjectId, channel: Channel, instructions: string, input: unknown) {
-  if (!env.OPENAI_API_KEY) throw new HttpError(503, 'AI insights unavailable');
+  const apiKey = await resolveProviderKey(restaurantId);
   const cost = creditCost[channel];
   const operation = randomUUID();
   const wallet = await mongoose.connection.transaction(async session => {
@@ -65,7 +66,7 @@ export async function aiAnswer(restaurantId: Types.ObjectId, channel: Channel, i
   try {
     const response = await fetch('https://api.openai.com/v1/responses', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: env.OPENAI_MODEL,
         instructions,

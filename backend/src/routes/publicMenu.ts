@@ -6,6 +6,7 @@ import Restaurant from '../models/Restaurant';
 import Product from '../models/Product';
 import Table from '../models/Table';
 import Order from '../models/Order';
+import { providerInfo } from '../services/aiProvider';
 import { aiAnswer, canUseAI, chatHistory } from '../services/aiCredits';
 import { hash } from '../services/auth';
 import { slug, objectId, wrap, HttpError } from '../services/http';
@@ -16,7 +17,8 @@ async function restaurant(req: Request) { const r = await Restaurant.findOne({ s
 router.get('/:slug', wrap(async (req, res) => {
     const r = await restaurant(req);
     const products = await Product.find({ restaurantId: r._id, isArchived: false, isAvailable: true }).select('name description category price imageUrl hasUploadedImage isAvailable').sort({ category: 1, name: 1 }).limit(1000);
-    res.set('Cache-Control', 'no-store').json({ restaurant: { name: r.name, slug: r.slug, type: r.type, theme: r.theme, chatAvailable: canUseAI(r.ai, 'menu') }, products: products.map(product => {
+    const chatAvailable = canUseAI(r.ai, 'menu') && (await providerInfo(r._id)).configured;
+    res.set('Cache-Control', 'no-store').json({ restaurant: { name: r.name, slug: r.slug, type: r.type, theme: r.theme, chatAvailable }, products: products.map(product => {
         const { hasUploadedImage, ...result } = product.toObject();
         if (hasUploadedImage) result.imageUrl = `/api/public/${r.slug}/images/${product.id}`;
         return result;

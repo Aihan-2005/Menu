@@ -2,124 +2,140 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import type { User } from '@/types';
 
 const options = { baseURL: '/api', withCredentials: true, timeout: 15000 };
-const api = axios.create(options);
-const sessionApi = axios.create(options);
-let accessToken: string | null = null;
-let epoch = 0;
-let refreshTask: { epoch: number; promise: Promise<string> } | null = null;
-let queue: Promise<unknown> = Promise.resolve();
-let changing = false;
-let identityBlocked = false;
-const identityKey = 'smartmenu-auth-revision';
-function readIdentity(): string | null {
-  try { return typeof window === 'undefined' ? null : localStorage.getItem(identityKey); } catch { return null; }
-}
-let identity = readIdentity();
-function detectIdentityChange() {
-  const latest = readIdentity();
-  if (latest !== identity) {
-    identity = latest;
-    identityBlocked = true;
-    invalidate();
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event('smartmenu-session-changed'));
-    return true;
-  }
-  return false;
-}
-function publishIdentityChange() {
-  try { identity = `${Date.now()}-${crypto.getRandomValues(new Uint32Array(2)).join('-')}`; localStorage.setItem(identityKey, identity); }
-  catch { identity = readIdentity(); }
-  notifyIdentityChanged();
-}
+export const sessionEvents = {
+  tenant: 'smartmenu-tenant-session-changed',
+  platform: 'smartmenu-platform-session-changed',
+} as const;
 
-// Serialize cookie mutations in this tab, and across tabs where Web Locks is available.
-function serialize<T>(work: () => Promise<T>): Promise<T> {
-  const run = async () => typeof navigator !== 'undefined' && navigator.locks
-    ? navigator.locks.request('smartmenu-auth-cookie', work)
-    : work();
-  const task = queue.then(run, run);
-  queue = task.catch(() => undefined);
-  return task;
-}
-function invalidate() { epoch++; accessToken = null; }
-const channel = typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
-  ? new BroadcastChannel('smartmenu-auth') : null;
-channel?.addEventListener('message', event => {
-  if (event.data === 'identity-changed') {
-    if (!detectIdentityChange() && readIdentity() === null) { identityBlocked = true; invalidate(); window.dispatchEvent(new Event('smartmenu-session-changed')); }
+function createClient(scope: keyof typeof sessionEvents) {
+  const authPath = scope === 'platform' ? '/auth/platform' : '/auth';
+  const api = axios.create(options);
+  const sessionApi = axios.create(options);
+  let accessToken: string | null = null;
+  let epoch = 0;
+  let refreshTask: { epoch: number; promise: Promise<string> } | null = null;
+  let queue: Promise<unknown> = Promise.resolve();
+  let changing = false;
+  let identityBlocked = false;
+  const identityKey = `smartmenu-${scope}-auth-revision`;
+  function readIdentity(): string | null {
+    try { return typeof window === 'undefined' ? null : localStorage.getItem(identityKey); } catch { return null; }
   }
-});
-function notifyIdentityChanged() { channel?.postMessage('identity-changed'); }
-if (typeof window !== 'undefined') window.addEventListener('storage', event => { if (event.key === identityKey) detectIdentityChange(); });
-function refresh(): Promise<string> {
-  if (detectIdentityChange()) return Promise.reject(new Error('نشست تغییر کرده است.'));
-  const current = epoch;
-  if (changing || identityBlocked) return Promise.reject(new Error('نشست در حال تغییر است.'));
-  if (refreshTask?.epoch === current) return refreshTask.promise;
-  const promise = serialize(async () => {
-    if (detectIdentityChange() || current !== epoch || changing) throw new Error('نشست تغییر کرده است.');
-    try {
-      const { data } = await sessionApi.post<{ accessToken: string }>('/auth/refresh');
-      if (detectIdentityChange() || current !== epoch || changing) throw new Error('نشست تغییر کرده است.');
-      accessToken = data.accessToken;
-      return data.accessToken;
-    } catch (error) {
-      if (current === epoch && statusOf(error) === 401) accessToken = null;
-      throw error;
+  let identity = readIdentity();
+  function detectIdentityChange() {
+    const latest = readIdentity();
+    if (latest !== identity) {
+      identity = latest;
+      identityBlocked = true;
+      invalidate();
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event(sessionEvents[scope]));
+      return true;
+    }
+    return false;
+  }
+  function publishIdentityChange() {
+    try { identity = `${Date.now()}-${crypto.getRandomValues(new Uint32Array(2)).join('-')}`; localStorage.setItem(identityKey, identity); }
+    catch { identity = readIdentity(); }
+    notifyIdentityChanged();
+  }
+
+  // Serialize cookie mutations in this tab, and across tabs where Web Locks is available.
+  function serialize<T>(work: () => Promise<T>): Promise<T> {
+    const run = async () => typeof navigator !== 'undefined' && navigator.locks
+      ? navigator.locks.request(`smartmenu-${scope}-auth-cookie`, work)
+      : work();
+    const task = queue.then(run, run);
+    queue = task.catch(() => undefined);
+    return task;
+  }
+  function invalidate() { epoch++; accessToken = null; }
+  const channel = typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel(`smartmenu-${scope}-auth`) : null;
+  channel?.addEventListener('message', event => {
+    if (event.data === 'identity-changed') {
+      if (!detectIdentityChange() && readIdentity() === null) { identityBlocked = true; invalidate(); window.dispatchEvent(new Event(sessionEvents[scope])); }
     }
   });
-  refreshTask = { epoch: current, promise };
-  void promise.finally(() => { if (refreshTask?.promise === promise) refreshTask = null; }).catch(() => undefined);
-  return promise;
-}
-type RetryConfig = InternalAxiosRequestConfig & { _epoch?: number; _retried?: boolean; _sentToken?: string | null };
-api.interceptors.request.use(async raw => {
-  const config = raw as RetryConfig;
-  if (detectIdentityChange() || identityBlocked || changing || (config._epoch !== undefined && config._epoch !== epoch)) throw new Error('نشست تغییر کرده است.');
-  config._epoch = epoch;
-  const token = accessToken ?? await refresh();
-  if (config._epoch !== epoch || changing) throw new Error('نشست تغییر کرده است.');
-  config._sentToken = token;
-  config.headers.set('Authorization', `Bearer ${token}`);
-  return config;
-});
-api.interceptors.response.use(response => {
-  if (detectIdentityChange() || (response.config as RetryConfig)._epoch !== epoch) throw new Error('نشست تغییر کرده است.');
-  return response;
-}, async (error: AxiosError) => {
-  const config = error.config as RetryConfig | undefined;
-  if (detectIdentityChange()) throw new Error('نشست تغییر کرده است.');
-  if (error.response?.status === 401 && config && !config._retried && config._epoch === epoch && !changing) {
-    config._retried = true;
-    if (!accessToken || config._sentToken === accessToken) await refresh();
-    if (config._epoch !== epoch || changing) throw new Error('نشست تغییر کرده است.');
-    return api(config);
+  function notifyIdentityChanged() { channel?.postMessage('identity-changed'); }
+  if (typeof window !== 'undefined') window.addEventListener('storage', event => { if (event.key === identityKey) detectIdentityChange(); });
+  function refresh(): Promise<string> {
+    if (detectIdentityChange()) return Promise.reject(new Error('نشست تغییر کرده است.'));
+    const current = epoch;
+    if (changing || identityBlocked) return Promise.reject(new Error('نشست در حال تغییر است.'));
+    if (refreshTask?.epoch === current) return refreshTask.promise;
+    const promise = serialize(async () => {
+      if (detectIdentityChange() || current !== epoch || changing) throw new Error('نشست تغییر کرده است.');
+      try {
+        const { data } = await sessionApi.post<{ accessToken: string }>(`${authPath}/refresh`);
+        if (detectIdentityChange() || current !== epoch || changing) throw new Error('نشست تغییر کرده است.');
+        accessToken = data.accessToken;
+        return data.accessToken;
+      } catch (error) {
+        if (current === epoch && statusOf(error) === 401) accessToken = null;
+        throw error;
+      }
+    });
+    refreshTask = { epoch: current, promise };
+    void promise.finally(() => { if (refreshTask?.promise === promise) refreshTask = null; }).catch(() => undefined);
+    return promise;
   }
-  return Promise.reject(error);
-});
-export const authAPI = {
-  async login(email: string, password: string) {
-    if (changing) throw new Error('نشست در حال تغییر است.');
-    changing = true; invalidate();
-    try {
-      const data = await serialize(async () => {
-        const result = (await sessionApi.post<{ accessToken: string; user: User }>('/auth/login', { email: email.trim(), password })).data;
-        publishIdentityChange();
-        return result;
-      });
-      invalidate(); identityBlocked = false; accessToken = data.accessToken;
-      try { localStorage.removeItem('auth_token'); } catch { /* storage disabled */ }
-      return data;
-    } finally { changing = false; }
-  },
-  async getMe() { return (await api.get<User>('/auth/me')).data; },
-  async logout() {
-    if (changing) throw new Error('نشست در حال تغییر است.');
-    changing = true; identityBlocked = true; invalidate();
-    try { await serialize(async () => { await sessionApi.post('/auth/logout'); publishIdentityChange(); }); }
-    finally { changing = false; }
-  },
-};
+  type RetryConfig = InternalAxiosRequestConfig & { _epoch?: number; _retried?: boolean; _sentToken?: string | null };
+  api.interceptors.request.use(async raw => {
+    const config = raw as RetryConfig;
+    if (detectIdentityChange() || identityBlocked || changing || (config._epoch !== undefined && config._epoch !== epoch)) throw new Error('نشست تغییر کرده است.');
+    config._epoch = epoch;
+    const token = accessToken ?? await refresh();
+    if (config._epoch !== epoch || changing) throw new Error('نشست تغییر کرده است.');
+    config._sentToken = token;
+    config.headers.set('Authorization', `Bearer ${token}`);
+    return config;
+  });
+  api.interceptors.response.use(response => {
+    if (detectIdentityChange() || (response.config as RetryConfig)._epoch !== epoch) throw new Error('نشست تغییر کرده است.');
+    return response;
+  }, async (error: AxiosError) => {
+    const config = error.config as RetryConfig | undefined;
+    if (detectIdentityChange()) throw new Error('نشست تغییر کرده است.');
+    if (error.response?.status === 401 && config && !config._retried && config._epoch === epoch && !changing) {
+      config._retried = true;
+      if (!accessToken || config._sentToken === accessToken) await refresh();
+      if (config._epoch !== epoch || changing) throw new Error('نشست تغییر کرده است.');
+      return api(config);
+    }
+    return Promise.reject(error);
+  });
+  const authAPI = {
+    async login(email: string, password: string) {
+      if (changing) throw new Error('نشست در حال تغییر است.');
+      changing = true; invalidate();
+      try {
+        const data = await serialize(async () => {
+          const result = (await sessionApi.post<{ accessToken: string; user: User }>(`${authPath}/login`, { email: email.trim(), password })).data;
+          publishIdentityChange();
+          return result;
+        });
+        invalidate(); identityBlocked = false; accessToken = data.accessToken;
+        try { localStorage.removeItem('auth_token'); } catch { /* storage disabled */ }
+        return data;
+      } finally { changing = false; }
+    },
+    async getMe() { return (await api.get<User>(`${authPath}/me`)).data; },
+    async logout() {
+      if (changing) throw new Error('نشست در حال تغییر است.');
+      changing = true; identityBlocked = true; invalidate();
+      try { await serialize(async () => { await sessionApi.post(`${authPath}/logout`); publishIdentityChange(); }); }
+      finally { changing = false; }
+    },
+  };
+  return { api, authAPI };
+}
+
+const { api, authAPI } = createClient('tenant');
+const platform = createClient('platform');
+export { authAPI };
+export const platformAuthAPI = platform.authAPI;
+export const platformClient = platform.api;
+
 export function statusOf(error: unknown): number | undefined {
   return axios.isAxiosError(error) ? error.response?.status : undefined;
 }
@@ -135,6 +151,8 @@ const translations: Record<string, string> = {
   'Invalid or expired table session': 'نشست میز معتبر نیست یا منقضی شده است.',
   'Session closed': 'نشست میز بسته شده است.',
   'Table unavailable or session already open': 'میز غیرفعال است یا نشست باز دارد.',
+  'AI key encryption unavailable': 'رمزنگاری کلید اختصاصی روی سرور تنظیم نشده است.',
+  'AI provider key unreadable': 'کلید اختصاصی قابل خواندن نیست. آن را دوباره در مدیریت مرکزی ثبت کنید.',
   'AI credit or feature unavailable': 'سرویس این بخش غیرفعال است یا اعتبار مجموعه کافی نیست.',
   'AI insights unavailable': 'سرویس تحلیل هوش مصنوعی فعال نیست.',
   'AI insights request failed': 'پاسخ هوش مصنوعی دریافت نشد. دوباره تلاش کنید.',

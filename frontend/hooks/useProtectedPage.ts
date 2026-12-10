@@ -1,10 +1,13 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { authAPI, messageOf, statusOf } from '@/lib/api';
+import { authAPI, platformAuthAPI, sessionEvents, messageOf, statusOf } from '@/lib/api';
 import type { User } from '@/types';
 export function useProtectedPage(kind: 'tenant' | 'platform') {
   const router = useRouter();
+  const client = kind === 'platform' ? platformAuthAPI : authAPI;
+  const loginPath = kind === 'platform' ? '/super-admin/login' : '/admin/login';
+  const event = sessionEvents[kind];
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -14,24 +17,23 @@ export function useProtectedPage(kind: 'tenant' | 'platform') {
   useEffect(() => {
     let active = true;
     setLoading(true); setError(''); setUser(null);
-    const changed = () => { if (active) { setUser(null); router.replace('/admin/login'); } };
-    window.addEventListener('smartmenu-session-changed', changed);
-    authAPI.getMe().then(u => {
+    const changed = () => { if (active) { setUser(null); router.replace(loginPath); } };
+    window.addEventListener(event, changed);
+    client.getMe().then(u => {
       if (!active) return;
-      if (u.role === 'super_admin' && kind === 'tenant') { router.replace('/super-admin'); return; }
-      if (u.role !== 'super_admin' && kind === 'platform') { router.replace('/admin/dashboard'); return; }
+      if ((u.role === 'super_admin') !== (kind === 'platform')) { router.replace(loginPath); return; }
       setUser(u);
     }).catch(e => {
       if (!active) return;
-      if (statusOf(e) === 401) router.replace('/admin/login');
+      if (statusOf(e) === 401 || statusOf(e) === 403) router.replace(loginPath);
       else setError(messageOf(e));
     }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; window.removeEventListener('smartmenu-session-changed', changed); };
-  }, [attempt, kind, router]);
+    return () => { active = false; window.removeEventListener(event, changed); };
+  }, [attempt, kind, router, client, event, loginPath]);
   const logout = async () => {
     if (loggingOut) return;
     setLoggingOut(true); setError(''); setUser(null);
-    try { await authAPI.logout(); router.replace('/admin/login'); }
+    try { await client.logout(); router.replace(loginPath); }
     catch (e) { setError(`خروج از سرور تأیید نشد. دوباره خروج را بزنید. ${messageOf(e)}`); }
     finally { setLoggingOut(false); }
   };

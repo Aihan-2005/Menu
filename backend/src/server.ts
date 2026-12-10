@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import { env } from './config/env';
 import { errorHandler, HttpError } from './services/http';
 import reservations from './routes/reservations';
+import AIProviderCredential from './models/AIProviderCredential';
 import AICreditEntry from './models/AICreditEntry';
 import Reservation from './models/Reservation';
 import analytics from './routes/analytics';
@@ -58,7 +59,7 @@ async function main() {
         if (await mongoose.connection.collection(collection).findOne({ restaurantId: { $exists: false } }))
             throw new Error('Legacy records detected; migrate offline or use a new database');
     }
-    await Promise.all([Restaurant, User, Product, Order, Table, Reservation, AICreditEntry, RefreshSession].map(m => m.createIndexes()));
+    await Promise.all([Restaurant, User, Product, Order, Table, Reservation, AICreditEntry, AIProviderCredential, RefreshSession].map(m => m.createIndexes()));
     app.listen(env.PORT, () => console.log(`API listening on ${env.PORT}`));
 }
 if (require.main === module)

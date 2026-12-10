@@ -11,9 +11,10 @@ import { dashboardAction, dashboardPrimary, localDate, number } from '@/componen
 
 const labels = { topup: 'شارژ', menu: 'چت مشتری', analytics: 'تحلیل مدیریت', refund: 'بازگشت اعتبار' };
 
-export default function AIWalletPanel({ id, name }: { id: string; name: string }) {
+export default function AIWalletPanel({ id }: { id: string }) {
   const load = useCallback(() => superAdminAPI.wallet(id), [id]);
-  const wallet = useResource<AIWallet | null>(load, null);
+  const wallet = useResource<AIWallet | null>(load, null, 0, '/super-admin/login');
+  const [apiKey, setApiKey] = useState('');
   const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -50,9 +51,23 @@ export default function AIWalletPanel({ id, name }: { id: string; name: string }
     });
   }
 
+  function storeKey(event: FormEvent) {
+    event.preventDefault();
+    const value = apiKey.trim();
+    if (!/^sk-[A-Za-z0-9_-]{17,509}$/.test(value)) {
+      setError('فرمت کلید OpenAI معتبر نیست.');
+      return;
+    }
+    void action(async () => {
+      await superAdminAPI.setProviderKey(id, value);
+      setApiKey('');
+      setNotice('کلید اختصاصی ذخیره شد.');
+    });
+  }
+
   const data = wallet.data;
   return (
-    <Panel title={`اعتبار هوش مصنوعی · ${name}`}>
+    <Panel title="کلید API و اعتبار هوش مصنوعی">
       <div className="space-y-4">
         <ErrorBanner message={error || wallet.error} />
         {notice && <Notice>{notice}</Notice>}
@@ -63,7 +78,33 @@ export default function AIWalletPanel({ id, name }: { id: string; name: string }
             <p className="font-extrabold text-[#16473a]">موجودی · {number(data.account.balance ?? 0)} اعتبار</p>
             <p className="text-sm">چت مشتری {number(data.costs.menu)} · تحلیل مدیریت {number(data.costs.analytics)} اعتبار</p>
           </div>
-          {!data.configured && <Notice>کلید ارائه‌دهندهٔ AI هنوز روی سرور تنظیم نشده است.</Notice>}
+          <section className="space-y-3 rounded-2xl border border-stone-200 p-4">
+            <h3 className="font-extrabold">کلید OpenAI</h3>
+            <p className="text-sm text-stone-700">منبع کلید · {data.provider.source === 'restaurant' ? 'اختصاصی همین مجموعه' : data.provider.source === 'platform' ? 'کلید مشترک پلتفرم' : 'کلیدی تنظیم نشده است'}</p>
+            {data.provider.keyUpdatedAt && <p className="text-xs text-stone-600">آخرین تعویض · {localDate.format(new Date(data.provider.keyUpdatedAt))}</p>}
+            {!data.provider.canSetKey && <Notice>برای ثبت کلید اختصاصی، متغیر رمزنگاری سرور باید تنظیم شود.</Notice>}
+            {data.provider.canSetKey && <form onSubmit={storeKey} className="flex flex-wrap items-end gap-2">
+              <div className="min-w-0 flex-1 basis-56">
+                <Field label="کلید جدید OpenAI">
+                  <input className={inputClass} dir="ltr" type="password" autoComplete="off" spellCheck={false} maxLength={512}
+                    value={apiKey} disabled={busy} onChange={event => setApiKey(event.target.value)} />
+                </Field>
+              </div>
+              <button className={dashboardPrimary} disabled={busy || !apiKey.trim()}>{data.provider.source === 'restaurant' ? 'تعویض کلید' : 'ثبت کلید'}</button>
+            </form>}
+            {data.provider.source === 'restaurant' && (
+              <button type="button" className={dashboardAction} disabled={busy} onClick={() => {
+                if (window.confirm('کلید اختصاصی حذف شود؟ مجموعه به کلید مشترک سرور، در صورت تنظیم، برمی‌گردد.')) {
+                  void action(async () => {
+                    await superAdminAPI.removeProviderKey(id);
+                    setApiKey('');
+                    setNotice('کلید اختصاصی حذف شد.');
+                  });
+                }
+              }}>حذف کلید اختصاصی</button>
+            )}
+          </section>
+          {!data.provider.configured && <Notice>در حال حاضر کلید قابل استفاده‌ای برای این مجموعه تنظیم نشده است.</Notice>}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={dashboardAction} disabled={busy} aria-pressed={!!data.account.menuEnabled}
               onClick={() => void action(async () => { await superAdminAPI.setAI(id, {

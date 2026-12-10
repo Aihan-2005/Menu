@@ -2,6 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import Restaurant from '../models/Restaurant';
+import { providerInfo } from '../services/aiProvider';
 import { aiAnswer, canUseAI, chatHistory, creditCost } from '../services/aiCredits';
 import { authenticate, requireAdmin, requireTenant, tenantId } from '../middleware/auth';
 import { HttpError, wrap } from '../services/http';
@@ -23,7 +24,8 @@ router.get('/', wrap(async (req, res) => {
   const { days } = period.parse(req.query);
   const id = tenantId(req);
   const [report, restaurant] = await Promise.all([orderAnalytics(id, days), Restaurant.findById(id).select('ai')]);
-  res.json({ ...report, aiAvailable: canUseAI(restaurant?.ai, 'analytics'),
+  const aiAvailable = canUseAI(restaurant?.ai, 'analytics') && (await providerInfo(id)).configured;
+  res.json({ ...report, aiAvailable,
     aiBalance: restaurant?.ai?.balance ?? 0, aiCost: creditCost.analytics });
 
 }));
