@@ -1,5 +1,8 @@
 'use client';
 import Link from 'next/link';
+import Image from 'next/image';
+import { ArrowUpRight, ChevronLeft, CircleHelp, RefreshCw, Search, ShoppingBag, Sparkles, Utensils } from 'lucide-react';
+import { menuIcons } from './menuIcons';
 import { useSelectedLayoutSegment } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Order, Product, Restaurant } from '@/types';
@@ -99,35 +102,47 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
 
  return (
   <main dir="rtl" className="min-h-screen" style={background}>
-   <header
-    style={safeBrandColor(restaurant?.theme?.primaryColor)}
-    className="relative isolate overflow-hidden bg-[radial-gradient(ellipse_at_bottom_left,_#0003,_transparent_65%)]"
-   >
-    <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-32 size-80 rounded-full border border-current opacity-10 sm:size-[30rem]" />
-    <div aria-hidden="true" className="pointer-events-none absolute -left-12 -top-24 size-64 rounded-full border border-current opacity-10 sm:size-[26rem]" />
-    <div className="relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 sm:px-8 sm:py-12">
-     <div className="min-w-0">
-      <p className="mb-1 text-sm font-medium">منوی دیجیتال</p>
-      <p className="break-words text-3xl font-extrabold leading-tight sm:text-5xl">{restaurant?.theme.title || restaurant?.name || 'منو'}</p>
-      {restaurant?.theme.subtitle && <p className="mt-2 max-w-xl break-words text-sm">{restaurant.theme.subtitle}</p>}
-     </div>
+   <header className="bg-[#fffdf8] text-[#271f19]">
+    <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:px-8">
+     <Link href={`${menuPath}${tableQuery}`} scroll={false} className="flex min-w-0 items-center gap-2 rounded-lg focus-visible:outline focus-visible:outline-2">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl sm:size-10" style={accent}><Utensils className="size-[18px]" aria-hidden="true" /></span>
+      <span className="truncate text-sm font-extrabold sm:text-base">{restaurant?.name ?? 'منوی دیجیتال'}</span>
+     </Link>
      {restaurant && (
-      <button type="button" onClick={() => setPanel('cart')} className="inline-flex items-center gap-3 rounded-full bg-[#fffdf8] px-4 py-2.5 text-sm font-bold text-stone-900 shadow-sm hover:bg-stone-100">
-       سفارش‌های شما <span aria-live="polite" className="grid min-w-7 place-items-center rounded-full bg-stone-900 px-2 py-1 text-xs text-white">{count.toLocaleString('fa-IR')}</span>
+      <button type="button" aria-label="سفارش‌های شما" onClick={() => setPanel('cart')} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-[#eaded0] px-2.5 text-xs font-extrabold hover:bg-[#f6efe4] focus-visible:outline focus-visible:outline-2 sm:gap-2 sm:px-4 sm:text-sm">
+       <ShoppingBag className="size-4 shrink-0" aria-hidden="true" />
+       سفارش‌های شما <span aria-live="polite" className="grid min-w-6 place-items-center rounded-full px-1.5 py-0.5 text-xs" style={accent}>{count.toLocaleString('fa-IR')}</span>
       </button>
      )}
     </div>
    </header>
 
+   {restaurant && !selectedCategory && (
+    <div className="mx-auto max-w-7xl p-3 sm:px-8 sm:pb-5 sm:pt-4">
+     <div className="relative isolate grid min-h-52 overflow-hidden rounded-[1.6rem] sm:min-h-[19rem] sm:grid-cols-[1.05fr_1fr] sm:rounded-[2rem]" style={safeBrandColor(restaurant.theme.primaryColor)}>
+      <div className="relative z-[1] flex flex-col justify-center p-5 sm:p-10 lg:p-14">
+       <p className="mb-2 text-sm font-medium opacity-90">منوی دیجیتال</p>
+       <p className="max-w-xl break-words text-3xl font-black leading-tight sm:text-5xl lg:text-6xl">{restaurant.theme.title || restaurant.name}</p>
+       {restaurant.theme.subtitle && <p className="mt-3 max-w-lg break-words text-sm leading-7 sm:text-base">{restaurant.theme.subtitle}</p>}
+      </div>
+      <div className="relative min-h-28 overflow-hidden sm:min-h-0">
+       <Image src="/images/menu-cover.webp" alt="" fill priority sizes="(max-width:640px) 95vw, 48vw" className="object-cover object-[center_52%]" />
+      </div>
+     </div>
+    </div>
+   )}
+
    {restaurant && (
-    <nav aria-label="دسته‌بندی منو" className="sticky top-0 z-10 border-b border-[#e7e0d4] bg-[#fffdf8]/95 shadow-sm backdrop-blur">
-     <div className="mx-auto grid max-w-6xl grid-cols-3 gap-1.5 px-4 py-2 sm:flex sm:gap-2 sm:px-8 sm:py-3">
+    <nav aria-label="دسته‌بندی منو" className="sticky top-0 z-10 border-y border-[#ebe2d7] bg-[#fffdf8]/95 backdrop-blur-md">
+     <div className="mx-auto grid max-w-7xl grid-cols-3 gap-1.5 px-3 py-2 sm:flex sm:flex-wrap sm:gap-2 sm:px-8 sm:py-3">
       {[null, ...menuCategoryOrder].map(category => {
        const active = selectedCategory === category;
        const href = `${menuPath}${category ? `/${category}` : ''}${tableQuery}`;
+       const Icon = menuIcons[category ?? 'all'];
        return (
         <Link key={category ?? 'all'} href={href} scroll={false} style={active ? accent : undefined} aria-current={active ? 'page' : undefined}
-         className={`grid min-h-11 place-items-center rounded-xl px-2 py-2 text-center text-sm font-bold ring-inset transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#24483a] sm:px-5 ${active ? 'bg-[#24483a] text-white' : 'bg-[#f3efe6] text-[#3c362d] hover:bg-[#e8e1d4]'}`}>
+         className={`flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-2xl px-1.5 py-2 text-center text-xs font-extrabold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-2 sm:px-5 sm:text-sm ${active ? '' : 'bg-[#f5eee3] text-[#413427] hover:bg-[#eee1d0]'}`}>
+         <Icon aria-hidden="true" className="size-3.5 shrink-0 sm:size-4" />
          {category ? categories[category] : 'همهٔ منو'}
         </Link>
        );
@@ -136,49 +151,60 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
     </nav>
    )}
 
-   <div className="mx-auto max-w-6xl space-y-5 px-4 pb-28 pt-5 sm:space-y-7 sm:px-8 sm:pt-8">
+   <div className="mx-auto max-w-7xl space-y-5 px-3 pb-28 pt-5 sm:space-y-8 sm:px-8 sm:pt-8">
     <ErrorBanner message={menu.error} />
     {menu.loading ? <Notice>در حال دریافت منو…</Notice> : !restaurant ? (
      <button className={`${secondaryClass} bg-white text-stone-900`} onClick={() => void menu.reload()}>تلاش مجدد</button>
     ) : <>
-     {sessionMessages[session] && <Notice>{sessionMessages[session]}</Notice>}
+     {sessionMessages[session] && (
+      <div role="status" className="flex items-start gap-2 rounded-2xl border border-[#eaded0] bg-[#fffaf0] px-3 py-2.5 text-xs leading-6 text-[#624a2d] sm:w-fit sm:px-4 sm:text-sm">
+       <CircleHelp aria-hidden="true" className="mt-1 size-4 shrink-0" />{sessionMessages[session]}
+      </div>
+     )}
      <ErrorBanner message={sessionError} />
      {token && session !== 'valid' && <button className={`${secondaryClass} bg-white text-stone-900`} onClick={() => void refreshOrders()}>بررسی مجدد نشست</button>}
 
-     <div className="grid gap-3 border-b border-[#dfd6c6] pb-4 sm:grid-cols-[1fr_minmax(18rem,24rem)] sm:items-end">
+     <div className="grid gap-3 border-b border-current/15 pb-4 sm:grid-cols-[1fr_minmax(18rem,25rem)] sm:items-end">
       <div>
-       <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">{title}</h1>
+       <h1 className="text-3xl font-black leading-tight sm:text-5xl">{title}</h1>
        <p className="mt-1 text-sm opacity-80">{visibleCount.toLocaleString('fa-IR')} محصول</p>
       </div>
       <div className="flex min-w-0 items-center gap-2">
-       <input type="search" aria-label="جست‌وجوی منو" placeholder={selectedCategory ? `جست‌وجو در ${title}…` : 'جست‌وجوی محصولات…'}
-        className={`${inputClass} min-h-12 min-w-0 rounded-xl text-base`} value={search}
-        onChange={event => setSearches(previous => ({ ...previous, [searchScope]: event.target.value }))} />
-       <button className={`${secondaryClass} min-h-12 shrink-0 bg-[#fffdf8] text-stone-900`} onClick={() => void menu.reload()}>بروزرسانی</button>
+       <div className="relative min-w-0 flex-1 text-stone-900">
+        <Search aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-stone-600" />
+        <input type="search" aria-label="جست‌وجوی منو" placeholder={selectedCategory ? `جست‌وجو در ${title}…` : 'جست‌وجوی محصولات…'}
+         className={`${inputClass} min-h-12 rounded-2xl border-[#ded1c1] bg-[#fffdf8] pr-9 text-base`} value={search}
+         onChange={event => setSearches(previous => ({ ...previous, [searchScope]: event.target.value }))} />
+       </div>
+       <button aria-label="به‌روزرسانی منو" className={`${secondaryClass} grid size-12 shrink-0 place-items-center rounded-2xl border-[#ded1c1] bg-[#fffdf8] p-0 text-stone-900`} onClick={() => void menu.reload()}>
+        <RefreshCw aria-hidden="true" className="size-4" />
+       </button>
       </div>
      </div>
 
      {!sections.length && <Notice>{query ? 'محصولی مطابق جست‌وجو یافت نشد.' : 'در حال حاضر محصولی در این صفحه موجود نیست.'}</Notice>}
-     {sections.map(({ category, products: items }) => (
-      <section key={category} id={`menu-${category}`} className="scroll-mt-24">
-       {!selectedCategory && (
-        <div className="mb-3 flex items-center justify-between gap-3">
-         <h2 className="text-xl font-extrabold sm:text-2xl">{categories[category]}</h2>
-         <Link href={`${menuPath}/${category}${tableQuery}`} scroll={false}
-          className="rounded-lg px-2 py-2 text-sm font-bold underline underline-offset-4 hover:opacity-75">
-          صفحهٔ {categories[category]}
-         </Link>
+     <div className={selectedCategory ? undefined : 'grid grid-cols-1 gap-5 sm:gap-8 lg:grid-cols-2'}>
+      {sections.map(({ category, products: items }) => (
+       <section key={category} id={`menu-${category}`} className={!selectedCategory && items.length > 1 ? "lg:col-span-2" : undefined}>
+        {!selectedCategory && (
+         <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="text-xl font-extrabold sm:text-2xl">{categories[category]}</h2>
+          <Link href={`${menuPath}/${category}${tableQuery}`} scroll={false}
+           className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-bold underline-offset-4 hover:underline">
+           صفحهٔ {categories[category]} <ChevronLeft aria-hidden="true" className="size-4" />
+          </Link>
+         </div>
+        )}
+        <div className={`grid grid-cols-1 gap-3 sm:gap-4 ${classic ? 'lg:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-3'} ${!selectedCategory && items.length === 1 ? '!grid-cols-1' : ''}`}>
+         {items.map(product => (
+          <ProductTile key={product._id} product={product} count={cart[product._id] ?? 0}
+           canAdd={canEdit && !menu.error && (!!cart[product._id] || cartItems.length < MAX_LINES)}
+           onAdd={() => addProduct(product._id)} classic={classic} standalone={!!selectedCategory} showImage={restaurant.theme.showImages !== false} accent={accent} />
+         ))}
         </div>
-       )}
-       <div className={`grid grid-cols-1 gap-3 sm:gap-4 ${classic ? 'lg:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-3'}`}>
-        {items.map(product => (
-         <ProductTile key={product._id} product={product} count={cart[product._id] ?? 0}
-          canAdd={canEdit && !menu.error && (!!cart[product._id] || cartItems.length < MAX_LINES)}
-          onAdd={() => addProduct(product._id)} classic={classic} standalone={!!selectedCategory} showImage={restaurant.theme.showImages !== false} accent={accent} />
-        ))}
-       </div>
-      </section>
-     ))}
+       </section>
+      ))}
+     </div>
 
      {!panel && <ErrorBanner message={error} />}
      {notice && <Notice>{notice}</Notice>}
@@ -197,14 +223,16 @@ export default function CustomerMenu({slug,code,token}:{slug:string;code:string;
    </div>
 
    {restaurant && (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between gap-2 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
      {count > 0 ? (
-      <button type="button" onClick={() => setPanel('cart')} className="pointer-events-auto rounded-full bg-stone-900 px-4 py-3 text-sm font-bold text-white shadow-lg hover:bg-stone-700">
-       مشاهده سفارش‌های شما · {count.toLocaleString('fa-IR')}
+      <button type="button" onClick={() => setPanel('cart')} className="pointer-events-auto flex min-h-14 min-w-0 items-center gap-2 rounded-2xl bg-[#261d16] px-3 py-2.5 text-right text-xs font-bold text-white shadow-lg hover:bg-[#3b2c21] sm:gap-3 sm:px-5 sm:text-sm">
+       <ShoppingBag aria-hidden="true" className="size-4 shrink-0" />
+       <span>مشاهده سفارش‌های شما <span className="block text-xs text-[#f5d9ba] sm:inline">· {price(total)}</span></span>
+       <ArrowUpRight aria-hidden="true" className="hidden size-4 sm:block" />
       </button>
      ) : <span />}
-     <button type="button" aria-label="باز کردن دستیار منو" aria-haspopup="dialog" style={accent} onClick={() => setPanel('chat')} className="pointer-events-auto grid size-14 shrink-0 place-items-center rounded-full bg-[#24483a] text-sm font-black tracking-wide text-white shadow-lg ring-4 ring-white hover:bg-[#32614f] sm:size-16">
-      <span aria-hidden="true" dir="ltr">✦ AI</span>
+     <button type="button" aria-label="باز کردن دستیار منو" aria-haspopup="dialog" style={accent} onClick={() => setPanel('chat')} className="pointer-events-auto grid size-14 shrink-0 place-items-center rounded-full shadow-lg ring-4 ring-white transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 sm:size-16">
+      <span aria-hidden="true" dir="ltr" className="flex items-center gap-0.5 text-xs font-black"><Sparkles className="size-4" /> AI</span>
      </button>
     </div>
    )}

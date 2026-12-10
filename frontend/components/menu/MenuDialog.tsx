@@ -1,5 +1,6 @@
 'use client';
 
+import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 export default function MenuDialog({ title, side, onClose, children }: {
@@ -28,7 +29,7 @@ export default function MenuDialog({ title, side, onClose, children }: {
       <div className="flex max-h-[85dvh] flex-col">
         <header className="flex items-center justify-between gap-4 border-b border-stone-200 px-5 py-4">
           <h2 className="text-xl font-bold">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="بستن" className="grid size-10 place-items-center rounded-full bg-stone-100 text-2xl hover:bg-stone-200">×</button>
+          <button type="button" onClick={onClose} aria-label="بستن" className="grid size-11 place-items-center rounded-full bg-[#f0e8dc] hover:bg-[#eadccb]"><X aria-hidden="true" className="size-5" /></button>
         </header>
         {children}
       </div>

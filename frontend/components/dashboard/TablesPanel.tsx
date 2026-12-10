@@ -1,5 +1,6 @@
 'use client';
 
+import { Armchair, Users, CircleOff } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useResource } from '@/hooks/useResource';
@@ -10,6 +11,7 @@ import { ErrorBanner, Field, inputClass, Notice } from '@/components/phase1/ui';
 import { Badge, dashboardAction, dashboardPrimary, localDate, Metric, number, tableStatus, tableStatuses } from './dashboardUI';
 
 const states = ['ready', 'open', 'disabled'] as const;
+const statusIcons = { ready: Armchair, open: Users, disabled: CircleOff };
 type TableFilter = 'all' | typeof states[number];
 
 export default function TablesPanel({ slug, canEdit, active }: { slug: string; canEdit: boolean; active: boolean }) {
@@ -115,15 +117,16 @@ export default function TablesPanel({ slug, canEdit, active }: { slug: string; c
     <section aria-labelledby="tables-title" className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="tables-title" className="text-2xl font-extrabold">وضعیت میزها</h2>
+          <h2 id="tables-title" className="text-2xl font-black sm:text-3xl">وضعیت میزها</h2>
           <p className="mt-1 text-sm text-stone-600">نشست‌های سفارش‌گیری و لینک اختصاصی هر میز</p>
         </div>
         <button className={dashboardAction} onClick={() => void tables.reload()}>به‌روزرسانی</button>
       </header>
       <dl className="grid grid-cols-3 gap-2">
-        {states.map(status => (
-          <Metric key={status} label={tableStatuses[status].label}>{tables.loading || (tables.error && !rows.length) ? '—' : number(rows.filter(row => row.status === status).length)}</Metric>
-        ))}
+        {states.map(status => {
+          const Icon = statusIcons[status];
+          return <Metric key={status} label={tableStatuses[status].label} icon={<Icon />}>{tables.loading || (tables.error && !rows.length) ? '—' : number(rows.filter(row => row.status === status).length)}</Metric>;
+        })}
       </dl>
       <ErrorBanner message={error || tables.error} />
       {canEdit && (
@@ -152,7 +155,7 @@ export default function TablesPanel({ slug, canEdit, active }: { slug: string; c
             const validLink = status === 'open' && link && Date.parse(link.expiresAt) > Date.now() && Date.parse(link.expiresAt) === Date.parse(table.sessionExpiresAt!);
             const fixed = `${origin}/menu/${encodeURIComponent(slug)}?table=${encodeURIComponent(table.qrCode)}`;
             return (
-              <article key={table._id} className="min-w-0 space-y-3 rounded-2xl border border-[#dedfd7] bg-[#fffefa] p-4">
+              <article key={table._id} className="min-w-0 space-y-3 rounded-2xl border border-[#dedfd7] bg-white p-4 shadow-sm">
                 <header className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3 className="text-lg font-extrabold">میز {number(table.tableNumber)}</h3>

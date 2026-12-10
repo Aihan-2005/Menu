@@ -1,5 +1,6 @@
 'use client';
 
+import { Activity, BadgeDollarSign, ClipboardList, Sparkles } from 'lucide-react';
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { analyticsAPI, type AnalyticsReport, type AnalyticsMessage, type ReportDays } from '@/lib/api/analyticsAPI';
 import { messageOf } from '@/lib/api';
@@ -88,7 +89,7 @@ export default function AnalyticsPanel() {
     <section aria-labelledby="analytics-title" className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="analytics-title" className="text-2xl font-extrabold">تحلیل عملکرد</h2>
+          <h2 id="analytics-title" className="text-2xl font-black sm:text-3xl">تحلیل عملکرد</h2>
           <p className="mt-1 text-sm text-stone-600">آمار سفارش‌های ثبت‌شده بر اساس روز تهران</p>
         </div>
         <div className="flex flex-wrap gap-2" aria-label="بازهٔ گزارش">
@@ -105,9 +106,9 @@ export default function AnalyticsPanel() {
       <ErrorBanner message={report.error} />
       {report.loading ? <Notice>در حال دریافت گزارش…</Notice> : data && <>
         <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <Metric label="تعداد سفارش">{number(data.orderCount)}</Metric>
-          <Metric label="مبلغ سفارش‌های ثبت‌شده">{price(data.totalAmount)}</Metric>
-          <Metric label="میانگین مبلغ سفارش">{price(data.averageAmount)}</Metric>
+          <Metric label="تعداد سفارش" icon={<ClipboardList />}>{number(data.orderCount)}</Metric>
+          <Metric label="مبلغ سفارش‌های ثبت‌شده" icon={<BadgeDollarSign />}>{price(data.totalAmount)}</Metric>
+          <Metric label="میانگین مبلغ سفارش" icon={<Activity />}>{price(data.averageAmount)}</Metric>
         </dl>
         <div className="flex flex-wrap gap-2 text-sm" aria-label="تفکیک وضعیت سفارش‌ها">
           {(Object.keys(data.statuses) as (keyof AnalyticsReport['statuses'])[]).map(status => (
@@ -138,7 +139,7 @@ export default function AnalyticsPanel() {
         <section className="space-y-3 rounded-2xl border border-[#cbded2] bg-[#eaf4ed] p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="font-extrabold text-[#16473a]">جمع‌بندی و تحلیل هوش مصنوعی</h3>
+              <h3 className="flex items-center gap-2 font-extrabold text-[#16473a]"><Sparkles className="size-4" aria-hidden="true" /> جمع‌بندی و تحلیل هوش مصنوعی</h3>
               {peak && peak.count > 0 && <p className="mt-1 text-sm text-stone-700">پرترافیک‌ترین روز این بازه {dateLabel(peak.date)} با {number(peak.count)} سفارش بود.</p>}
             </div>
             {data.aiAvailable && <button className={dashboardPrimary} disabled={busy || data.orderCount === 0} onClick={() => void generate()}>{busy ? 'در حال تحلیل…' : 'تحلیل با AI'}</button>}

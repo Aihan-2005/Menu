@@ -1,5 +1,6 @@
 'use client';
 
+import { Bell, CookingPot, Check, ClipboardList } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useResource } from '@/hooks/useResource';
 import { ordersAPI } from '@/lib/api/ordersAPI';
@@ -10,6 +11,7 @@ import { ErrorBanner, Notice, price } from '@/components/phase1/ui';
 import { dashboardAction, dashboardPrimary, localDate, Metric, number, OrderBadge } from './dashboardUI';
 
 const activeStatuses = ['pending', 'preparing', 'served'] as const;
+const statusIcons = { pending: Bell, preparing: CookingPot, served: Check };
 const loadClosed = () => ordersAPI.getAll('closed');
 
 function OrderList({ orders, busyId, advance }: {
@@ -22,7 +24,7 @@ function OrderList({ orders, busyId, advance }: {
       {orders.map(order => {
         const next = nextStatus[order.status];
         return (
-          <article key={order._id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#dedfd7] bg-[#fffefa] p-4 sm:p-5">
+          <article key={order._id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#dedfd7] bg-white p-4 shadow-sm sm:p-5">
             <header className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h3 className="text-lg font-extrabold">میز {number(order.tableNumber)}</h3>
@@ -99,15 +101,16 @@ export default function OrdersPanel() {
     <section aria-labelledby="orders-title" className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="orders-title" className="text-2xl font-extrabold">وضعیت سفارش‌ها</h2>
+          <h2 id="orders-title" className="text-2xl font-black sm:text-3xl">وضعیت سفارش‌ها</h2>
           <p className="mt-1 text-sm text-stone-600">سفارش‌های باز هر ۱۰ ثانیه به‌روز می‌شوند</p>
         </div>
         {filter !== 'closed' && <button className={dashboardAction} onClick={() => void orders.reload()}>به‌روزرسانی</button>}
       </header>
       <dl className="grid grid-cols-3 gap-2">
-        {activeStatuses.map(status => (
-          <Metric key={status} label={orderLabels[status]}>{orders.loading || (orders.error && !orders.data.length) ? '—' : number(orders.data.filter(order => order.status === status).length)}</Metric>
-        ))}
+        {activeStatuses.map(status => {
+          const Icon = statusIcons[status];
+          return <Metric key={status} label={orderLabels[status]} icon={<Icon />}>{orders.loading || (orders.error && !orders.data.length) ? '—' : number(orders.data.filter(order => order.status === status).length)}</Metric>;
+        })}
       </dl>
       <div className="flex flex-wrap gap-2" aria-label="فیلتر وضعیت سفارش">
         {(['all', ...activeStatuses, 'closed'] as const).map(status => (
@@ -121,7 +124,10 @@ export default function OrdersPanel() {
       {filter === 'closed' ? <OrderHistory />
         : orders.loading ? <Notice>در حال دریافت سفارش‌ها…</Notice>
         : visible.length > 0 ? <OrderList orders={visible} advance={(id, status) => void advance(id, status)} busyId={busyId} />
-        : !orders.error && <Notice>{filter === 'all' ? 'سفارش بازی وجود ندارد.' : 'سفارشی در این وضعیت وجود ندارد.'}</Notice>}
+        : !orders.error && <div role="status" className="grid justify-items-center gap-2 rounded-2xl border border-dashed border-[#d8d7ca] bg-white/70 p-8 text-center">
+          <ClipboardList aria-hidden="true" className="size-7 text-[#517462]" />
+          <p className="font-bold">{filter === 'all' ? 'سفارش بازی وجود ندارد.' : 'سفارشی در این وضعیت وجود ندارد.'}</p>
+        </div>}
     </section>
   );
 }

@@ -3,8 +3,8 @@ import { orderLabels } from '@/lib/menuRules';
 import type { OrderStatus, Table } from '@/types';
 
 export const number = (value: number) => value.toLocaleString('fa-IR');
-export const dashboardAction = 'inline-flex min-h-11 items-center justify-center rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-bold text-stone-800 hover:bg-stone-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 disabled:cursor-not-allowed disabled:opacity-45';
-export const dashboardPrimary = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-[#16473a] px-4 py-2 text-sm font-bold text-white hover:bg-[#205e4e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 disabled:cursor-not-allowed disabled:opacity-45';
+export const dashboardAction = 'inline-flex min-h-11 items-center justify-center rounded-xl border border-[#dddcd2] bg-white px-3 py-2 text-sm font-bold text-stone-800 hover:bg-stone-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 disabled:cursor-not-allowed disabled:opacity-45';
+export const dashboardPrimary = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-[#204c39] px-4 py-2 text-sm font-bold text-white hover:bg-[#205e4e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 disabled:cursor-not-allowed disabled:opacity-45';
 export const localDate = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'medium', timeStyle: 'short' });
 export const shortDate = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', month: 'short', day: 'numeric' });
 
@@ -23,11 +23,11 @@ export function OrderBadge({ status }: { status: OrderStatus }) {
   return <Badge className={orderTones[status]}>{orderLabels[status]}</Badge>;
 }
 
-export function Metric({ label, children }: { label: string; children: ReactNode }) {
+export function Metric({ label, children, icon }: { label: string; children: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="min-w-0 rounded-2xl border border-[#dedfd7] bg-[#fffefa] px-3 py-3 sm:px-5 sm:py-4">
-      <dt className="text-sm font-medium text-stone-600">{label}</dt>
-      <dd className="mt-1 break-words text-lg font-extrabold tabular-nums text-[#16473a] sm:text-2xl">{children}</dd>
+    <div className="flex min-w-0 flex-col rounded-2xl border border-[#e6e0d5] bg-white px-3 py-3 shadow-sm sm:px-5 sm:py-4">
+      <dt className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-stone-700 sm:text-sm">{icon && <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#edf2e9] text-[#204c39] [&>svg]:size-4 sm:size-8">{icon}</span>}{label}</dt>
+      <dd className="mt-auto break-words pt-2 text-lg font-extrabold tabular-nums text-[#16473a] sm:text-2xl">{children}</dd>
     </div>
   );
 }
