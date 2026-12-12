@@ -12,4 +12,9 @@ const schema = z.object({
     OPENAI_MODEL: z.string().trim().min(1).default('gpt-4.1-mini'),
     TRUST_PROXY: z.enum(['0', '1']).default('0'),
 });
-export const env = schema.parse(process.env);
+const parsed = schema.safeParse(process.env);
+if (!parsed.success) {
+    const fields = [...new Set(parsed.error.issues.map(issue => issue.path.join('.')))].join(', ');
+    throw new Error(`Invalid backend configuration: ${fields}. See backend/.env.example and README.md.`);
+}
+export const env = parsed.data;

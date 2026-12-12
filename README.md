@@ -12,15 +12,16 @@ A restaurant can publish a menu under its own slug, associate QR codes with tabl
 
 ## Local setup
 
-Use a fresh MongoDB database. The server checks for legacy records without a restaurant identifier at startup. In `backend/.env`, set `MONGODB_URI`, `FRONTEND_URL` (for example `http://localhost:3000`) and a random `JWT_SECRET` of at least 32 characters. The API defaults to port `5000`.
+Use Node.js 20 or newer and MongoDB Atlas or a local MongoDB replica set. The API defaults to port `5000` and the frontend to `3000`. Copy `backend/.env.example` to `backend/.env`, set the MongoDB URI, and generate a random JWT secret of at least 32 characters. Use an empty database for a first install. The server rejects pre-tenant records and MongoDB standalone instances before accepting traffic.
 
 From the repository root:
 
 ```sh
-npm run install:all
+npm ci
+npm run dev
 ```
 
-Run `npm run dev` from the root to start both processes. Check `http://localhost:3000/api/health` for database readiness. Use a MongoDB replica set or Atlas for order placement and restaurant creation, which use transactions.
+For a production build, run `npm run build` followed by `npm start` from the root. These commands start both web and API processes in the foreground. Keep the process running or use a service manager on the host. On an HTTPS deployment set `NODE_ENV=production` for the API and set `FRONTEND_URL` to the deployed browser origin. Check `http://localhost:3000/api/health` for database readiness.
 
 The browser calls relative `/api` URLs. Next.js forwards those requests to `http://127.0.0.1:5000` by default. Set `BACKEND_URL` in `frontend/.env.local` if Express uses another origin. Set the backend's `FRONTEND_URL` to the origin users open in their browser. To create a platform administrator, supply `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_USERNAME` and `SUPER_ADMIN_PASSWORD` and run `npm run seed` inside `backend/`.
 

@@ -1,7 +1,8 @@
 'use client';
 
 import type { CSSProperties } from 'react';
-import { ShoppingBag } from 'lucide-react';
+import { Plus, ShoppingBag } from 'lucide-react';
+import { MAX_LINES } from '@/lib/menuRules';
 import type { OrderDraftItem, Product } from '@/types';
 import { buttonClass, ErrorBanner, Notice, price } from '@/components/phase1/ui';
 import MenuDialog from './MenuDialog';
@@ -27,6 +28,12 @@ export default function MenuCart({
   onClose: () => void;
   onSubmit: () => void;
 }) {
+  const chosen = new Set(items.map(item => item.productId));
+  const categories = new Set(products.filter(product => chosen.has(product._id)).map(product => product.category));
+  const suggestion = canEdit && items.length > 0 && items.length < MAX_LINES && !unavailable
+    ? products.find(product => product.isAvailable && !chosen.has(product._id) && !categories.has(product.category))
+    : undefined;
+
   return (
     <MenuDialog title="سفارش‌های شما" side="right" onClose={onClose}>
       <div className="space-y-3 overflow-y-auto overscroll-contain p-5">
@@ -54,14 +61,25 @@ export default function MenuCart({
             </article>
           );
         })}
+        {suggestion && (
+          <section className="space-y-2 rounded-2xl border border-[#e8d8c0] bg-[#fff5e6] p-3 text-[#3d2b1c]">
+            <h3 className="text-sm font-black">کنار سفارش شما</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0"><strong className="break-words text-sm">{suggestion.name}</strong><p className="text-xs">{price(suggestion.price)}</p></div>
+              <button type="button" aria-label={`افزودن پیشنهاد ${suggestion.name}`}
+                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[#dcc2a3] bg-white px-3 text-xs font-bold hover:bg-[#f7ebd8]"
+                onClick={() => onChange(suggestion._id, 1)}><Plus aria-hidden="true" className="size-4" /> افزودن</button>
+            </div>
+          </section>
+        )}
         {pending && <Notice>نتیجه ارسال قبلی قطعی نیست. همان سفارش را دوباره بررسی کنید.</Notice>}
         {unavailable && !pending && <ErrorBanner message="محصول ناموجود را از سبد حذف کنید." />}
         {items.length > 0 && sessionMessage && <Notice>{sessionMessage}</Notice>}
         <ErrorBanner message={error} />
       </div>
       {items.length > 0 && (
-        <footer className="shrink-0 space-y-3 border-t border-stone-200 p-5">
-          {!pending && <p className="flex justify-between gap-2"><span>جمع برآوردی</span><strong>{price(total)}</strong></p>}
+        <footer className="shrink-0 space-y-3 border-t border-[#e8d8c0] bg-[#fffdf8] p-4 sm:p-5">
+          {!pending && <p className="flex justify-between gap-2"><span className="text-sm font-bold">جمع سفارش</span><strong className="text-lg">{price(total)}</strong></p>}
           <button type="button" className={`${buttonClass} min-h-12 w-full rounded-full`} style={accent} disabled={!canSubmit} onClick={onSubmit}>
             {busy ? 'در حال ارسال…' : pending ? 'پیگیری / ارسال مجدد همان سفارش' : 'تأیید نهایی سفارش'}
           </button>

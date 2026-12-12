@@ -53,7 +53,11 @@ app.use('/api/public', publicMenu);
 app.use((_req, _res, next) => next(new HttpError(404, 'Route not found')));
 app.use(errorHandler);
 async function main() {
-    await mongoose.connect(env.MONGODB_URI, { autoIndex: false });
+    await mongoose.connect(env.MONGODB_URI, { autoIndex: false, serverSelectionTimeoutMS: 8000 });
+    const topology = await mongoose.connection.db!.admin().command({ hello: 1 });
+    if (!topology.setName && topology.msg !== 'isdbgrid') {
+        throw new Error('MongoDB must use a replica set or Atlas because checkout uses transactions.');
+    }
     // Fail closed on a pre-tenant database. Do not assign historical records automatically.
     for (const collection of ['products', 'orders', 'tables', 'users']) {
         if (await mongoose.connection.collection(collection).findOne({ restaurantId: { $exists: false } }))

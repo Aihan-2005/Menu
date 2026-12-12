@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ChevronLeft, CircleHelp, ClipboardList, RefreshCw, Search, ShoppingBag, Sparkles, Utensils, X } from 'lucide-react';
+import { ArrowDown, ChevronLeft, CircleHelp, ClipboardList, RefreshCw, Search, ShoppingBag, Sparkles, Utensils, X } from 'lucide-react';
 import { menuIcons } from './menuIcons';
 import { useSelectedLayoutSegment } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -14,6 +14,8 @@ import { ErrorBanner, Notice, price, secondaryClass, inputClass } from '@/compon
 import ProductTile from './ProductTile';
 import MenuCart from './MenuCart';
 import MenuChat from './MenuChat';
+import MenuHighlights from './MenuHighlights';
+import MenuProductDetails from './MenuProductDetails';
 import OrderTracking from './OrderTracking';
 
 const sessionMessages = {
@@ -34,7 +36,8 @@ export default function CustomerMenu({ slug, code, token, orderCode }: { slug: s
  const [searches, setSearches] = useState<Record<string, string>>({});
  const searchScope = selectedCategory ?? 'all';
  const search = searches[searchScope] ?? '';
- const [panel,setPanel]=useState<'cart'|'chat'|'orders'|null>(null);
+ const [panel,setPanel]=useState<'cart'|'chat'|'orders'|'product'|null>(null);
+ const [productId, setProductId] = useState<string | null>(null);
  const [tableNumber, setTableNumber] = useState<number | null>(null);
  const [orders,setOrders]=useState<Order[]>([]);const [session,setSession]=useState<'none'|'checking'|'valid'|'invalid'|'network'>(orderCode ? 'checking' : 'valid');
  const [sessionError,setSessionError]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState('');
@@ -71,10 +74,17 @@ export default function CustomerMenu({ slug, code, token, orderCode }: { slug: s
  }, [pendingKey, token, orderCode, refreshOrders]);
  const products=menu.data?.products??[];
  const restaurant=menu.data?.restaurant;
+ const selectedProduct = panel === 'product' ? products.find(product => product._id === productId) : undefined;
  const cartItems=Object.entries(cart).map(([productId,quantity])=>({productId,quantity}));
  const unavailable=cartItems.some(i=>!products.some(p=>p._id===i.productId&&p.isAvailable));
  const total=cartItems.reduce((sum,i)=>sum+(products.find(p=>p._id===i.productId)?.price??0)*i.quantity,0);
  const canEdit = ready && !pending && !busy;
+ const canAddProduct = (product: Product) => canEdit && !menu.error && product.isAvailable &&
+   (!!cart[product._id] || cartItems.length < MAX_LINES);
+ function showProduct(id: string) {
+  setProductId(id);
+  setPanel('product');
+ }
  const canSubmit = ready && !busy && session === 'valid' && !menu.error &&
    (!!pending || (cartItems.length > 0 && !unavailable));
  const count = cartItems.reduce((sum, item) => sum + item.quantity, 0);
@@ -146,18 +156,21 @@ export default function CustomerMenu({ slug, code, token, orderCode }: { slug: s
    </header>
 
    {restaurant && !selectedCategory && (
-    <div className="mx-auto max-w-7xl px-3 pt-3 sm:px-8 sm:pt-5">
-     <div className="grid min-h-[6.75rem] grid-cols-[minmax(0,1fr)_5.5rem] overflow-hidden rounded-2xl sm:min-h-[8.5rem] sm:grid-cols-[minmax(0,1fr)_32%] sm:rounded-3xl" style={safeBrandColor(restaurant.theme.primaryColor)}>
-      <div className="flex min-w-0 flex-col justify-center p-3.5 sm:px-7 sm:py-5">
-       <p className="mb-1 text-xs font-medium opacity-95">منوی دیجیتال</p>
-       <p className="break-words text-xl font-black leading-tight sm:text-4xl">{restaurant.theme.title || restaurant.name}</p>
-       {restaurant.theme.subtitle && <p className="mt-1.5 break-words text-xs leading-5 sm:text-sm">{restaurant.theme.subtitle}</p>}
+    <section aria-label={restaurant.theme.title || restaurant.name} className="mx-auto max-w-7xl px-3 pt-3 sm:px-8 sm:pt-5">
+     <div className="relative isolate min-h-[13rem] overflow-hidden rounded-[1.75rem] sm:min-h-[18rem] sm:rounded-[2.25rem]" style={safeBrandColor(restaurant.theme.primaryColor)}>
+      <div className="absolute inset-y-0 left-0 w-[49%] overflow-hidden sm:w-[52%]">
+       <Image src="/images/menu-cover.webp" alt="" fill priority sizes="(max-width:640px) 49vw, 52vw" className="object-cover object-center" />
+       <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-l from-black/20 to-transparent" />
       </div>
-      <div className="relative overflow-hidden">
-       <Image src="/images/menu-cover.webp" alt="" fill priority sizes="(max-width:640px) 88px, 30vw" className="object-cover object-center" />
+      <div className="relative z-[1] flex min-h-[13rem] w-[55%] flex-col items-start justify-center gap-2.5 py-5 pe-2 ps-4 sm:min-h-[18rem] sm:gap-3 sm:px-9 lg:px-12">
+       <p className="max-w-full break-words text-2xl font-black leading-tight sm:text-5xl lg:text-6xl">{restaurant.theme.title || restaurant.name}</p>
+       {restaurant.theme.subtitle && <p className="max-w-lg break-words text-xs leading-6 sm:text-base sm:leading-8">{restaurant.theme.subtitle}</p>}
+       <a href="#menu-catalog" className="mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#fff8eb] px-3 text-xs font-extrabold text-[#36271d] shadow-sm hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-5 sm:text-sm">
+        انتخاب از منو <ArrowDown aria-hidden="true" className="size-4 shrink-0" />
+       </a>
       </div>
      </div>
-    </div>
+    </section>
    )}
 
    <div className="mx-auto max-w-7xl pb-28 lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-6 lg:px-8 lg:pt-5">
@@ -183,7 +196,7 @@ export default function CustomerMenu({ slug, code, token, orderCode }: { slug: s
      </nav>
     )}
 
-    <div className="min-w-0 space-y-4 px-3 pt-3 sm:space-y-6 sm:px-8 lg:px-0 lg:pt-0">
+    <div id="menu-catalog" className="min-w-0 scroll-mt-28 space-y-4 px-3 pt-3 sm:space-y-6 sm:px-8 lg:px-0 lg:pt-0">
      <ErrorBanner message={menu.error} />
      {menu.loading ? <Notice>در حال دریافت منو…</Notice> : !restaurant ? (
       <button className={`${secondaryClass} bg-white text-stone-900`} onClick={() => void menu.reload()}>تلاش مجدد</button>
@@ -223,13 +236,15 @@ export default function CustomerMenu({ slug, code, token, orderCode }: { slug: s
       )}
       <ErrorBanner message={sessionError} />
 
+      {!selectedCategory && !query && restaurant.theme.showImages !== false && <MenuHighlights products={products} onSelect={showProduct} />}
+
       {!sections.length && (
        <div role="status" className="grid justify-items-center gap-3 rounded-2xl border border-dashed border-[#ded1c1] bg-[#fffdf8] p-6 text-center text-sm font-bold text-[#413427]">
         <Search aria-hidden="true" className="size-6" />
         {query ? 'محصولی مطابق جست‌وجو یافت نشد.' : 'در حال حاضر محصولی در این صفحه موجود نیست.'}
        </div>
       )}
-      <div className={compactOverview ? 'grid grid-cols-1 gap-5 sm:gap-6 xl:grid-cols-2' : 'space-y-5 sm:space-y-7'}>
+      <div id="menu-items" className={`scroll-mt-28 lg:scroll-mt-5 ${compactOverview ? 'grid grid-cols-1 gap-5 sm:gap-6 xl:grid-cols-2' : 'space-y-5 sm:space-y-7'}`}>
        {sections.map(({ category, products: items }) => {
         const Icon = menuIcons[category];
         return (
@@ -246,7 +261,7 @@ export default function CustomerMenu({ slug, code, token, orderCode }: { slug: s
           <div className={`grid grid-cols-1 gap-2.5 sm:gap-3 ${items.length > 1 ? classic ? 'xl:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-3' : ''}`}>
            {items.map(product => (
             <ProductTile key={product._id} product={product} count={cart[product._id] ?? 0}
-             canAdd={canEdit && !menu.error && (!!cart[product._id] || cartItems.length < MAX_LINES)}
+             canAdd={canAddProduct(product)} onDetails={() => showProduct(product._id)}
              canRemove={canEdit} onChange={delta => change(product._id, delta)} classic={classic || items.length === 1}
              standalone={!!selectedCategory} showImage={restaurant.theme.showImages !== false} accent={accent} />
            ))}
@@ -280,6 +295,10 @@ export default function CustomerMenu({ slug, code, token, orderCode }: { slug: s
    {panel === 'cart' && <MenuCart items={cartItems} products={products} total={total} busy={busy} pending={!!pending}
     canEdit={canEdit} canSubmit={canSubmit} unavailable={unavailable} error={error} tableNumber={session === 'valid' ? tableNumber : null} counter={!orderCode} accent={accent}
     sessionMessage={sessionMessages[session]} onChange={change} onClose={() => setPanel(null)} onSubmit={() => void submit()} />}
+   {selectedProduct && restaurant && <MenuProductDetails key={selectedProduct._id} product={selectedProduct}
+    showImages={restaurant.theme.showImages !== false} quantity={cart[selectedProduct._id] ?? 0}
+    canAdd={canAddProduct(selectedProduct)} canRemove={canEdit} accent={accent}
+    onChange={delta => change(selectedProduct._id, delta)} onClose={() => setPanel(null)} />}
    {panel === 'orders' && <OrderTracking orders={orders} notice={notice} onClose={() => setPanel(null)} onRefresh={() => void refreshOrders()} />}
    <MenuChat open={panel === 'chat'} onClose={() => setPanel(null)} products={products} slug={slug} aiAvailable={restaurant?.chatAvailable === true} />
   </main>
